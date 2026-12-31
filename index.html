@@ -1,0 +1,2741 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full">
+<head>
+  <meta charset="UTF-8" />
+    <meta name="color-scheme" content="light only" />
+  <meta name="theme-color" content="#f0f4f9" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MailFlow — Modern Email & Workspace</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif'],
+          },
+          colors: {
+            surface: {
+              light: '#f0f4f9',
+              card: '#ffffff',
+              pill: '#c2e7ff',
+              pillDark: '#004a77'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    :root, html, body {
+      color-scheme: light only !important;
+      background-color: #f0f4f9 !important;
+      color: #0f172a !important;
+    }
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    .scroll-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scroll-thin::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .scroll-thin::-webkit-scrollbar-thumb {
+      background-color: rgba(148, 163, 184, 0.45);
+      border-radius: 9999px;
+    }
+
+    /* Card hover quick actions */
+    .email-row:hover .row-actions {
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .email-row:hover .row-meta-time {
+      opacity: 0;
+    }
+    @media (max-width: 767px) {
+      .email-row:hover .row-actions {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .email-row:hover .row-meta-time {
+        opacity: 1;
+      }
+    }
+
+    /* Rich editor */
+    .editor-content:empty:before {
+      content: attr(data-placeholder);
+      color: #94a3b8;
+      pointer-events: none;
+    }
+    .editor-content:focus {
+      outline: none;
+    }
+    .editor-content ul {
+      list-style-type: disc;
+      padding-left: 1.5rem;
+      margin: 0.25rem 0;
+    }
+    .editor-content ol {
+      list-style-type: decimal;
+      padding-left: 1.5rem;
+      margin: 0.25rem 0;
+    }
+
+    /* Density */
+    .density-compact .email-row {
+      padding-top: 0.55rem !important;
+      padding-bottom: 0.55rem !important;
+    }
+    .density-compact .row-snippet {
+      display: none;
+    }
+
+    /* Resizer handle */
+    .pane-resizer {
+      cursor: col-resize;
+      user-select: none;
+      touch-action: none;
+    }
+    .pane-resizer:hover .resizer-pill,
+    .pane-resizer.dragging .resizer-pill {
+      background-color: #2563eb;
+      height: 56px;
+    }
+
+    @media print {
+      body * { visibility: hidden; }
+      #reading-pane-content, #reading-pane-content * { visibility: visible; }
+      #reading-pane-content {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 100%;
+        height: auto;
+        overflow: visible;
+        background: white !important;
+        color: black !important;
+      }
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(14px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.2s ease-out forwards;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.985); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-[#f0f4f9] text-slate-900   h-full flex flex-col select-none">
+
+  <!-- ==================== SIGN-IN / CREATE ACCOUNT SCREEN ==================== -->
+  <div id="auth-screen" class="fixed inset-0 z-[100] bg-[#f0f4f9]  flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md bg-white  rounded-3xl shadow-xl shadow-slate-200/70  border border-slate-200/80  p-7 sm:p-9 animate-fade-in">
+      <!-- Brand -->
+      <div class="flex flex-col items-center text-center mb-6">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-lg shadow-blue-500/25 mb-4">
+          <i data-lucide="mail" class="w-7 h-7 text-white"></i>
+        </div>
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900 ">Welcome to <span class="text-blue-600 ">MailFlow</span></h1>
+        <p id="auth-subtitle" class="text-sm text-slate-500  mt-1">Sign in to open your inbox and workspace</p>
+      </div>
+
+      <!-- Mode Switch Tabs -->
+      <div class="grid grid-cols-2 bg-slate-100  p-1 rounded-2xl mb-5">
+        <button id="auth-tab-signin" type="button" class="py-2 rounded-xl text-xs font-semibold transition-all bg-white  text-slate-900  shadow-sm">
+          Sign in
+        </button>
+        <button id="auth-tab-signup" type="button" class="py-2 rounded-xl text-xs font-semibold transition-all text-slate-500  hover:text-slate-800 ">
+          Create account
+        </button>
+      </div>
+
+      <!-- Error Banner -->
+      <div id="auth-error" class="hidden mb-4 px-3.5 py-2.5 rounded-xl bg-rose-50  border border-rose-200  text-xs text-rose-700  font-medium"></div>
+
+      <!-- Form -->
+      <form id="auth-form" class="space-y-3.5" novalidate>
+        <div id="auth-name-group" class="hidden">
+          <label for="auth-name" class="block text-xs font-medium text-slate-600  mb-1.5">Full name</label>
+          <input id="auth-name" type="text" autocomplete="name" placeholder="Jordan Taylor" class="w-full h-11 px-4 rounded-2xl bg-slate-50  border border-slate-200  text-sm text-slate-900  focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-all select-text" />
+        </div>
+
+        <div>
+          <label for="auth-email" class="block text-xs font-medium text-slate-600  mb-1.5">Email address</label>
+          <input id="auth-email" type="email" autocomplete="email" placeholder="you@mailflow.app" class="w-full h-11 px-4 rounded-2xl bg-slate-50  border border-slate-200  text-sm text-slate-900  focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-all select-text" />
+        </div>
+
+        <div>
+          <label for="auth-password" class="block text-xs font-medium text-slate-600  mb-1.5">Password</label>
+          <div class="relative">
+            <input id="auth-password" type="password" autocomplete="current-password" placeholder="Enter your password" class="w-full h-11 pl-4 pr-11 rounded-2xl bg-slate-50  border border-slate-200  text-sm text-slate-900  focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 transition-all select-text" />
+            <button id="btn-toggle-pw" type="button" class="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-lg text-slate-400 hover:text-slate-600 " title="Show/hide password">
+              <i data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-0.5">
+          <label class="inline-flex items-center gap-2 text-xs text-slate-600  cursor-pointer">
+            <input id="auth-remember" type="checkbox" checked class="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500" />
+            <span>Keep me signed in</span>
+          </label>
+          <button id="btn-open-recovery" type="button" class="text-[11px] font-semibold text-blue-600 hover:underline">Forgot password?</button>
+        </div>
+
+        <button id="auth-submit-btn" type="submit" class="w-full h-11 rounded-2xl bg-blue-600 hover:bg-blue-700 active:scale-[0.99] text-white text-sm font-semibold shadow-sm transition-all flex items-center justify-center gap-2 mt-2">
+          <span>Sign in</span>
+          <i data-lucide="arrow-right" class="w-4 h-4"></i>
+        </button>
+      </form>
+
+      <div id="auth-or-divider" class="relative my-5">
+        <div class="absolute inset-0 flex items-center"><div class="w-full border-t border-slate-200 "></div></div>
+        <div class="relative flex justify-center text-[11px] uppercase tracking-wider"><span class="px-3 bg-white  text-slate-400">or</span></div>
+      </div>
+
+      <button id="btn-guest-signin" type="button" class="w-full h-11 rounded-2xl border border-slate-200  bg-white  hover:bg-slate-50  text-slate-700  text-xs font-semibold transition-all flex items-center justify-center gap-2">
+        <i data-lucide="sparkles" class="w-4 h-4 text-blue-600 "></i>
+        <span>Try demo inbox as Guest</span>
+      </button>
+
+      <!-- STEP 2: Create Account Save / Recovery Code (shown after Create account before signing in) -->
+      <div id="auth-code-step" class="hidden space-y-4">
+        <div class="p-3.5 rounded-2xl bg-blue-50 border border-blue-200/80 flex items-start gap-2.5 text-xs text-blue-900">
+          <i data-lucide="shield-check" class="w-4 h-4 text-blue-600 shrink-0 mt-0.5"></i>
+          <div>
+            <div class="font-semibold">Create a save code first</div>
+            <div class="text-blue-700 mt-0.5">Make a 4–8 digit code so you can protect and recover <span id="code-step-email" class="font-semibold"></span>.</div>
+          </div>
+        </div>
+
+        <div id="code-step-error" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"></div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label for="save-code-input" class="block text-xs font-medium text-slate-600">Your save code</label>
+            <button id="btn-gen-code" type="button" class="text-[11px] font-semibold text-blue-600 hover:underline">Generate code</button>
+          </div>
+          <input id="save-code-input" type="text" inputmode="numeric" maxlength="8" placeholder="e.g., 482910" class="w-full h-11 px-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-mono tracking-widest text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 select-text" />
+        </div>
+
+        <div>
+          <label for="save-code-confirm" class="block text-xs font-medium text-slate-600 mb-1.5">Confirm save code</label>
+          <input id="save-code-confirm" type="text" inputmode="numeric" maxlength="8" placeholder="Re-enter your code" class="w-full h-11 px-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-mono tracking-widest text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40 focus:border-blue-500 select-text" />
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button id="btn-code-back" type="button" class="px-4 h-11 rounded-2xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Back</button>
+          <button id="btn-code-finish" type="button" class="flex-1 h-11 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm transition-all flex items-center justify-center gap-2">
+            <span>Save account &amp; Sign in</span>
+            <i data-lucide="arrow-right" class="w-4 h-4"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- RECOVERY PANEL: Reset password using save code -->
+      <div id="auth-recover-step" class="hidden space-y-3.5">
+        <div class="p-3 rounded-2xl bg-amber-50 border border-amber-200/80 text-xs text-amber-900">
+          Enter your email and the <b>save code</b> you created to reset your password and access your account.
+        </div>
+
+        <div id="recover-error" class="hidden px-3.5 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-700 font-medium"></div>
+
+        <div>
+          <label for="recover-email" class="block text-xs font-medium text-slate-600 mb-1">Account email</label>
+          <input id="recover-email" type="email" placeholder="you@mailflow.app" class="w-full h-11 px-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40 select-text" />
+        </div>
+        <div>
+          <label for="recover-code" class="block text-xs font-medium text-slate-600 mb-1">Save code</label>
+          <input id="recover-code" type="text" inputmode="numeric" maxlength="8" placeholder="Your 4–8 digit code" class="w-full h-11 px-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm font-mono tracking-widest text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40 select-text" />
+        </div>
+        <div>
+          <label for="recover-new-pw" class="block text-xs font-medium text-slate-600 mb-1">New password</label>
+          <input id="recover-new-pw" type="password" placeholder="At least 4 characters" class="w-full h-11 px-4 rounded-2xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40 select-text" />
+        </div>
+
+        <div class="flex gap-2 pt-1">
+          <button id="btn-recover-back" type="button" class="px-4 h-11 rounded-2xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Back</button>
+          <button id="btn-recover-submit" type="button" class="flex-1 h-11 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold shadow-sm">Reset &amp; Sign in</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ==================== MAIN APP SHELL ==================== -->
+  <div id="app-shell" class="hidden flex-1 flex min-h-0 overflow-hidden relative">
+
+    <!-- MOBILE / EXPANDABLE DRAWER BACKDROP -->
+    <div id="sidebar-backdrop" class="hidden fixed inset-0 bg-slate-900/35 backdrop-blur-[1px] z-40"></div>
+
+    <!-- FULL NAVIGATION DRAWER (opens from Hamburger) -->
+    <aside id="nav-drawer" class="fixed inset-y-0 left-0 w-72 bg-[#f8fafd]  shadow-2xl border-r border-slate-200/80  flex flex-col z-50 -translate-x-full transition-transform duration-200">
+      <div class="h-16 px-4 flex items-center justify-between border-b border-slate-200/60  shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center shadow-sm">
+            <i data-lucide="mail" class="w-4 h-4 text-white"></i>
+          </div>
+          <span class="font-semibold text-base tracking-tight">Mail<span class="text-blue-600 ">Flow</span></span>
+        </div>
+        <button id="btn-close-drawer" class="p-2 rounded-full hover:bg-slate-200/70  text-slate-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-3">
+        <button id="drawer-compose-btn" class="w-full h-11 rounded-2xl bg-[#c2e7ff]  hover:brightness-95 text-[#001d35]  font-semibold text-sm flex items-center justify-center gap-2 shadow-sm transition-all">
+          <i data-lucide="pencil" class="w-4 h-4"></i>
+          <span>Compose</span>
+        </button>
+      </div>
+
+      <nav class="flex-1 overflow-y-auto scroll-thin px-2.5 pb-4 space-y-4">
+        <div id="folders-list" class="space-y-0.5"></div>
+
+        <div class="pt-3 border-t border-slate-200/70 ">
+          <div class="flex items-center justify-between px-3 mb-1.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Labels</span>
+            <button id="btn-new-label" class="p-1 rounded-full hover:bg-slate-200/70  text-slate-500" title="Create new label">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div id="labels-list" class="space-y-0.5"></div>
+        </div>
+      </nav>
+
+      <div class="p-4 border-t border-slate-200/60 ">
+        <div class="flex items-center justify-between text-[11px] text-slate-500  mb-1.5">
+          <span class="flex items-center gap-1.5"><i data-lucide="hard-drive" class="w-3.5 h-3.5"></i> Storage</span>
+          <span>3.8 GB / 15 GB</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-200/80  rounded-full overflow-hidden">
+          <div class="h-full bg-blue-600 rounded-full" style="width: 25%"></div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- SLIM LEFT MATERIAL NAVIGATION RAIL (Tablet / Desktop style) -->
+    <aside class="hidden sm:flex w-[72px] shrink-0 flex-col items-center py-3 bg-[#f0f4f9]  z-20">
+      <button id="btn-rail-menu" class="w-11 h-11 rounded-full hover:bg-slate-200/70  flex items-center justify-center text-slate-700  transition-colors mb-4" title="Open folders & labels">
+        <i data-lucide="menu" class="w-5 h-5"></i>
+      </button>
+
+      <div class="flex-1 flex flex-col items-center justify-center gap-3">
+        <!-- Mail Mode -->
+        <button id="rail-btn-mail" class="group flex flex-col items-center gap-1" title="Mail">
+          <div id="rail-pill-mail" class="relative w-14 h-9 rounded-full bg-[#c2e7ff]  flex items-center justify-center text-[#001d35]  transition-colors">
+            <i data-lucide="mail" class="w-5 h-5"></i>
+            <span id="rail-unread-badge" class="hidden absolute -top-1 -right-0.5 min-w-[20px] h-[18px] px-1 rounded-full bg-[#b3261e] text-white text-[10px] font-bold flex items-center justify-center ring-2 ring-[#f0f4f9] "></span>
+          </div>
+          <span class="text-[11px] font-medium text-slate-700 ">Mail</span>
+        </button>
+
+        <!-- Meet Mode -->
+        <button id="rail-btn-meet" class="group flex flex-col items-center gap-1" title="Meetings">
+          <div id="rail-pill-meet" class="w-14 h-9 rounded-full hover:bg-slate-200/70  flex items-center justify-center text-slate-600  transition-colors">
+            <i data-lucide="video" class="w-5 h-5"></i>
+          </div>
+          <span class="text-[11px] font-medium text-slate-500 ">Meet</span>
+        </button>
+      </div>
+
+      <!-- Bottom Quick Companion Rail -->
+      <div class="flex flex-col items-center gap-1.5 mt-4">
+        <button data-utility="calendar" class="utility-rail-btn w-10 h-10 rounded-full hover:bg-slate-200/70  flex items-center justify-center text-slate-600  transition-colors" title="Calendar">
+          <i data-lucide="calendar" class="w-4 h-4"></i>
+        </button>
+        <button data-utility="tasks" class="utility-rail-btn w-10 h-10 rounded-full hover:bg-slate-200/70  flex items-center justify-center text-slate-600  transition-colors" title="Tasks">
+          <i data-lucide="check-square" class="w-4 h-4"></i>
+        </button>
+        <button data-utility="notes" class="utility-rail-btn w-10 h-10 rounded-full hover:bg-slate-200/70  flex items-center justify-center text-slate-600  transition-colors" title="Quick Notes">
+          <i data-lucide="sticky-note" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ==================== MAIL MODE WORKSPACE ==================== -->
+    <div id="mail-workspace" class="flex-1 flex min-w-0 min-h-0 overflow-hidden">
+
+      <!-- LEFT COLUMN: Search bar + Cards List + Floating Compose FAB -->
+      <section id="list-pane" class="relative flex flex-col min-w-0 min-h-0 bg-[#f0f4f9]  w-full lg:w-[430px] xl:w-[460px] shrink-0">
+        <!-- Floating Pill Search Header (Matches modern tablet Gmail aesthetic) -->
+        <div class="px-3 pt-3 pb-2 shrink-0 flex items-center gap-2 relative z-30">
+          <!-- Mobile menu button -->
+          <button id="btn-mobile-menu" class="sm:hidden w-10 h-10 rounded-full hover:bg-slate-200/70  flex items-center justify-center text-slate-700  shrink-0">
+            <i data-lucide="menu" class="w-5 h-5"></i>
+          </button>
+
+          <!-- Pill Search Bar -->
+          <div class="flex-1 h-12 bg-white  rounded-full shadow-sm border border-slate-200/50  flex items-center px-4 gap-2 focus-within:ring-2 focus-within:ring-blue-500/30 transition-all">
+            <i data-lucide="search" class="w-4 h-4 text-slate-400 shrink-0"></i>
+            <input id="search-input" type="text" placeholder="Search in mail" class="w-full bg-transparent text-sm text-slate-900  placeholder-slate-500  focus:outline-none select-text" />
+            <button id="btn-clear-search" class="hidden p-1 rounded-full hover:bg-slate-100  text-slate-400" title="Clear search">
+              <i data-lucide="x" class="w-4 h-4"></i>
+            </button>
+            <button id="btn-search-filters" class="p-1.5 rounded-full hover:bg-slate-100  text-slate-500 " title="Quick filters">
+              <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+            </button>
+          </div>
+
+          <!-- Sparkle AI Digest Button -->
+          <button id="btn-ai-summary" class="w-10 h-10 rounded-full hover:bg-white/80  flex items-center justify-center text-slate-700  shrink-0 transition-colors" title="Smart inbox summary">
+            <i data-lucide="sparkles" class="w-5 h-5"></i>
+          </button>
+
+          <!-- User Avatar -->
+          <button id="btn-account-menu" class="w-10 h-10 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white text-xs font-semibold flex items-center justify-center shrink-0 ring-2 ring-white  shadow-sm hover:brightness-105 transition-all" title="Account">
+            AM
+          </button>
+
+          <!-- Quick Filter Popover -->
+          <div id="search-filter-menu" class="hidden absolute right-14 top-16 w-64 bg-white  rounded-2xl shadow-xl border border-slate-200  p-3.5 z-50">
+            <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">Filter messages</div>
+            <div class="flex flex-wrap gap-1.5">
+              <button data-filter="unread" class="quick-filter-btn text-xs px-3 py-1.5 rounded-full border border-slate-200  hover:bg-blue-50  transition-colors">Unread</button>
+              <button data-filter="starred" class="quick-filter-btn text-xs px-3 py-1.5 rounded-full border border-slate-200  hover:bg-amber-50  transition-colors">Starred</button>
+              <button data-filter="flagged" class="quick-filter-btn text-xs px-3 py-1.5 rounded-full border border-slate-200  hover:bg-rose-50  transition-colors">Flagged</button>
+              <button data-filter="attachment" class="quick-filter-btn text-xs px-3 py-1.5 rounded-full border border-slate-200  hover:bg-emerald-50  transition-colors">Has file</button>
+            </div>
+            <button id="btn-reset-filters" class="mt-3 w-full text-xs text-slate-500 hover:text-slate-800  py-1.5 rounded-xl hover:bg-slate-100 ">Reset filters</button>
+          </div>
+
+          <!-- AI Summary Popover -->
+          <div id="ai-summary-popover" class="hidden absolute right-3 top-16 w-80 max-w-[calc(100vw-2rem)] bg-white  rounded-2xl shadow-xl border border-slate-200  p-4 z-50 animate-fade-in">
+            <div class="flex items-center justify-between mb-2.5">
+              <div class="flex items-center gap-2 text-xs font-semibold text-blue-600 ">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span>Smart Inbox Digest</span>
+              </div>
+              <button id="btn-close-ai" class="p-1 rounded-full hover:bg-slate-100  text-slate-400"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+            </div>
+            <div id="ai-summary-body" class="text-xs text-slate-600  space-y-2 leading-relaxed"></div>
+          </div>
+
+          <!-- Account Popover -->
+          <div id="account-menu" class="hidden absolute right-3 top-16 w-72 bg-white  rounded-3xl shadow-2xl border border-slate-200  p-4 z-50 animate-fade-in">
+            <div class="flex items-center gap-3 pb-3.5 border-b border-slate-100 ">
+              <div id="account-menu-avatar" class="w-11 h-11 rounded-full bg-gradient-to-br from-blue-600 to-indigo-600 text-white font-semibold flex items-center justify-center text-sm shrink-0">AM</div>
+              <div class="min-w-0">
+                <div id="account-menu-name" class="font-semibold text-sm truncate">User</div>
+                <div id="account-menu-email" class="text-xs text-slate-500  truncate">user@mailflow.app</div>
+              </div>
+            </div>
+            <div class="pt-2.5 space-y-1">
+              <button id="menu-toggle-layout" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-700  hover:bg-slate-100  transition-colors">
+                <span class="flex items-center gap-2.5"><i data-lucide="columns-2" class="w-4 h-4 text-slate-400"></i> Split reading pane</span>
+                <span id="menu-layout-status" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100  text-blue-700 ">ON</span>
+              </button>
+              <button id="menu-toggle-density" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-700  hover:bg-slate-100  transition-colors">
+                <span class="flex items-center gap-2.5"><i data-lucide="rows-3" class="w-4 h-4 text-slate-400"></i> Compact list</span>
+                <span id="menu-density-status" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100  text-slate-600 ">OFF</span>
+              </button>
+              <button id="menu-open-delivery" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors">
+                <span class="flex items-center gap-2.5"><i data-lucide="server" class="w-4 h-4 text-slate-400"></i> Delivery settings</span>
+                <span id="menu-delivery-badge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600">Local</span>
+              </button>
+              <button id="menu-open-shortcuts" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700  hover:bg-slate-100  transition-colors">
+                <i data-lucide="keyboard" class="w-4 h-4 text-slate-400"></i> Keyboard shortcuts
+              </button>
+              <button id="menu-reset-data" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-medium text-slate-700  hover:bg-slate-100  transition-colors">
+                <i data-lucide="rotate-ccw" class="w-4 h-4 text-slate-400"></i> Reset sample emails
+              </button>
+              <div class="border-t border-slate-100  my-1.5"></div>
+              <button id="menu-sign-out" class="w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold text-rose-600  hover:bg-rose-50  transition-colors">
+                <i data-lucide="log-out" class="w-4 h-4"></i> Sign out
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Section Header + Bulk Toolbar -->
+        <div class="px-4 py-1.5 shrink-0 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <label class="flex items-center cursor-pointer" title="Select all">
+              <input id="checkbox-select-all" type="checkbox" class="w-4 h-4 rounded border-slate-300  text-blue-600 focus:ring-blue-500" />
+            </label>
+
+            <div id="toolbar-default" class="flex items-center gap-2">
+              <h2 id="list-section-title" class="text-sm font-semibold text-slate-700 ">Primary</h2>
+              <button id="btn-back-category" class="hidden text-xs font-medium text-blue-600  hover:underline">← Primary</button>
+            </div>
+
+            <div id="toolbar-bulk" class="hidden items-center gap-0.5 bg-white  px-2 py-0.5 rounded-full shadow-sm border border-slate-200 ">
+              <span id="bulk-count" class="text-xs font-semibold text-blue-600  px-1.5">0</span>
+              <button id="bulk-archive" class="p-1.5 rounded-full hover:bg-slate-100  text-slate-600 " title="Archive"><i data-lucide="archive" class="w-3.5 h-3.5"></i></button>
+              <button id="bulk-spam" class="p-1.5 rounded-full hover:bg-slate-100  text-slate-600 " title="Spam"><i data-lucide="shield-alert" class="w-3.5 h-3.5"></i></button>
+              <button id="bulk-delete" class="p-1.5 rounded-full hover:bg-rose-50  text-rose-600 " title="Delete"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+              <button id="bulk-read" class="p-1.5 rounded-full hover:bg-slate-100  text-slate-600 " title="Mark read"><i data-lucide="mail-open" class="w-3.5 h-3.5"></i></button>
+              <button id="bulk-unread" class="p-1.5 rounded-full hover:bg-slate-100  text-slate-600 " title="Mark unread"><i data-lucide="mail" class="w-3.5 h-3.5"></i></button>
+              <div class="relative">
+                <button id="bulk-label-btn" class="p-1.5 rounded-full hover:bg-slate-100  text-slate-600 " title="Label"><i data-lucide="tag" class="w-3.5 h-3.5"></i></button>
+                <div id="bulk-label-menu" class="hidden absolute left-0 top-9 w-44 bg-white  rounded-2xl shadow-xl border border-slate-200  py-1 z-50"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1">
+            <button id="btn-toggle-unread-filter" class="px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors text-slate-500  hover:bg-white " title="Show unread only">Unread</button>
+            <button id="btn-refresh" class="p-1.5 rounded-full text-slate-500  hover:bg-white " title="Refresh">
+              <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Filter Banner -->
+        <div id="active-filter-bar" class="hidden mx-3 mb-2 px-3 py-1.5 rounded-xl bg-blue-100/70  flex items-center justify-between gap-2 text-xs text-blue-800 ">
+          <div id="active-filter-text" class="flex items-center gap-1.5 flex-wrap"></div>
+          <button id="btn-clear-active-filters" class="font-semibold hover:underline shrink-0">Clear</button>
+        </div>
+
+        <!-- Trash / Spam Banner -->
+        <div id="trash-banner" class="hidden mx-3 mb-2 px-3 py-2 rounded-xl bg-amber-100/80  flex items-center justify-between gap-2 text-xs text-amber-900 ">
+          <span id="trash-banner-text">Messages in Trash are removed when emptied.</span>
+          <button id="btn-empty-folder" class="font-semibold hover:underline shrink-0">Empty now</button>
+        </div>
+
+        <!-- Rounded White Email Cards List -->
+        <div id="email-list" class="flex-1 overflow-y-auto scroll-thin px-3 pb-24 space-y-1.5"></div>
+
+        <!-- Floating Compose FAB (Bottom-right of list pane, matching Material 3 aesthetic) -->
+        <button id="btn-compose" class="absolute bottom-5 right-5 h-14 px-5 rounded-2xl bg-[#c2e7ff]  hover:brightness-95 active:scale-[0.97] text-[#001d35]  shadow-lg shadow-slate-300/60  flex items-center gap-2.5 text-sm font-semibold transition-all z-20" title="Compose new email (c)">
+          <i data-lucide="pencil" class="w-4 h-4"></i>
+          <span>Compose</span>
+        </button>
+      </section>
+
+      <!-- DRAGGABLE VERTICAL SPLIT HANDLE -->
+      <div id="pane-resizer" class="pane-resizer hidden lg:flex w-3 shrink-0 items-center justify-center bg-[#f0f4f9]  group" title="Drag to resize panes">
+        <div class="resizer-pill w-1 h-12 rounded-full bg-slate-400/60  transition-all duration-150"></div>
+      </div>
+
+      <!-- RIGHT COLUMN: READING PANE -->
+      <section id="reading-pane" class="flex-1 flex flex-col min-w-0 min-h-0 bg-[#f0f4f9]  lg:py-3 lg:pr-3 overflow-hidden">
+        <!-- Empty State ("Select a conversation" with crisp geometric envelope SVG) -->
+        <div id="reading-empty" class="flex-1 flex flex-col items-center justify-center p-8 text-center">
+          <svg viewBox="0 0 240 160" class="w-52 h-36 mb-4 select-none drop-shadow-sm" aria-hidden="true">
+            <!-- Back stack envelopes -->
+            <g transform="translate(88, 12) rotate(4)">
+              <rect x="0" y="0" width="96" height="68" rx="6" fill="#facc15"/>
+              <path d="M2 3 L48 39 L94 3" fill="none" stroke="#eab308" stroke-width="3" stroke-linecap="round"/>
+            </g>
+            <g transform="translate(72, 22) rotate(2)">
+              <rect x="0" y="0" width="96" height="68" rx="6" fill="#fde047"/>
+              <path d="M2 3 L48 39 L94 3" fill="none" stroke="#eab308" stroke-width="3" stroke-linecap="round"/>
+            </g>
+            <!-- Highlighted blue envelope -->
+            <g transform="translate(56, 33) rotate(0)">
+              <rect x="0" y="0" width="96" height="68" rx="6" fill="#2563eb"/>
+              <path d="M2 3 L48 39 L94 3" fill="none" stroke="#60a5fa" stroke-width="3" stroke-linecap="round"/>
+            </g>
+            <!-- Front yellow envelopes -->
+            <g transform="translate(40, 44) rotate(-2)">
+              <rect x="0" y="0" width="96" height="68" rx="6" fill="#facc15"/>
+              <path d="M2 3 L48 39 L94 3" fill="none" stroke="#eab308" stroke-width="3" stroke-linecap="round"/>
+            </g>
+            <g transform="translate(22, 56) rotate(-4)">
+              <rect x="0" y="0" width="98" height="70" rx="6" fill="#fde047" stroke="#f59e0b" stroke-width="0.6"/>
+              <path d="M2 3 L49 41 L96 3" fill="none" stroke="#eab308" stroke-width="3.2" stroke-linecap="round"/>
+              <path d="M2 67 L34 33 M96 67 L64 33" fill="none" stroke="#eab308" stroke-width="1.8" stroke-linecap="round" opacity="0.5"/>
+            </g>
+          </svg>
+          <h3 class="text-xl font-normal text-slate-700  tracking-tight">Select a conversation</h3>
+          <p class="text-xs text-slate-400 mt-1.5">Or press <kbd class="px-1.5 py-0.5 rounded bg-white  border border-slate-200  font-mono text-[10px]">j</kbd> / <kbd class="px-1.5 py-0.5 rounded bg-white  border border-slate-200  font-mono text-[10px]">k</kbd> to step through messages</p>
+        </div>
+
+        <!-- Active Thread Container -->
+        <div id="reading-pane-content" class="hidden flex-1 flex flex-col min-h-0 bg-white  lg:rounded-3xl shadow-sm border border-slate-200/60  overflow-hidden">
+          <!-- Thread Toolbar -->
+          <div class="h-14 shrink-0 px-4 border-b border-slate-100  flex items-center justify-between gap-2">
+            <div class="flex items-center gap-1">
+              <button id="btn-back-to-list" class="p-2 rounded-full text-slate-600  hover:bg-slate-100 " title="Back to list">
+                <i data-lucide="arrow-left" class="w-4 h-4"></i>
+              </button>
+              <button id="read-archive" class="p-2 rounded-full text-slate-600  hover:bg-slate-100 " title="Archive (e)">
+                <i data-lucide="archive" class="w-4 h-4"></i>
+              </button>
+              <button id="read-spam" class="p-2 rounded-full text-slate-600  hover:bg-slate-100 " title="Report spam">
+                <i data-lucide="shield-alert" class="w-4 h-4"></i>
+              </button>
+              <button id="read-delete" class="p-2 rounded-full text-rose-600  hover:bg-rose-50 " title="Delete (#)">
+                <i data-lucide="trash-2" class="w-4 h-4"></i>
+              </button>
+              <div class="w-px h-5 bg-slate-200  mx-1"></div>
+              <button id="read-unread" class="p-2 rounded-full text-slate-600  hover:bg-slate-100 " title="Mark unread (u)">
+                <i data-lucide="mail" class="w-4 h-4"></i>
+              </button>
+              <div class="relative">
+                <button id="read-snooze" class="p-2 rounded-full text-slate-600  hover:bg-slate-100 " title="Snooze">
+                  <i data-lucide="clock" class="w-4 h-4"></i>
+                </button>
+                <div id="read-snooze-menu" class="hidden absolute left-0 top-11 w-48 bg-white  rounded-2xl shadow-xl border border-slate-200  py-1.5 z-50">
+                  <div class="px-3.5 py-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Snooze until...</div>
+                  <button data-snooze="Later today, 6:00 PM" class="snooze-opt w-full text-left px-3.5 py-2 text-xs hover:bg-slate-100  flex items-center justify-between"><span>Later today</span><span class="text-slate-400">6:00 PM</span></button>
+                  <button data-snooze="Tomorrow, 8:00 AM" class="snooze-opt w-full text-left px-3.5 py-2 text-xs hover:bg-slate-100  flex items-center justify-between"><span>Tomorrow</span><span class="text-slate-400">8:00 AM</span></button>
+                  <button data-snooze="Next week, Mon 8:00 AM" class="snooze-opt w-full text-left px-3.5 py-2 text-xs hover:bg-slate-100  flex items-center justify-between"><span>Next week</span><span class="text-slate-400">Mon 8 AM</span></button>
+                </div>
+              </div>
+              <div class="relative">
+                <button id="read-label-btn" class="p-2 rounded-full text-slate-600  hover:bg-slate-100 " title="Labels">
+                  <i data-lucide="tag" class="w-4 h-4"></i>
+                </button>
+                <div id="read-label-menu" class="hidden absolute left-0 top-11 w-48 bg-white  rounded-2xl shadow-xl border border-slate-200  py-1.5 z-50"></div>
+              </div>
+              <button id="read-move-inbox" class="hidden px-3 py-1.5 rounded-full text-xs font-medium bg-blue-50  text-blue-700  hover:bg-blue-100 transition-colors">Move to Inbox</button>
+            </div>
+
+            <div class="flex items-center gap-1">
+              <button id="read-star" class="p-2 rounded-full hover:bg-slate-100 " title="Star (s)"></button>
+              <button id="read-flag" class="p-2 rounded-full hover:bg-slate-100 " title="Flag"></button>
+              <button id="read-print" class="hidden sm:flex p-2 rounded-full text-slate-600  hover:bg-slate-100 " title="Print">
+                <i data-lucide="printer" class="w-4 h-4"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Thread Content -->
+          <div id="thread-scroll" class="flex-1 overflow-y-auto scroll-thin p-5 sm:p-7 select-text">
+            <div class="flex flex-wrap items-center gap-2.5 mb-5">
+              <h1 id="thread-subject" class="text-xl font-semibold text-slate-900  leading-snug"></h1>
+              <div id="thread-labels" class="flex flex-wrap gap-1.5"></div>
+              <span id="thread-snooze-pill" class="hidden inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full bg-amber-100  text-amber-800 "></span>
+            </div>
+
+            <div id="thread-messages" class="space-y-3"></div>
+
+            <!-- Reply Bar -->
+            <div class="mt-6 pt-4 border-t border-slate-100 ">
+              <div id="reply-buttons" class="flex flex-wrap gap-2">
+                <button id="btn-reply" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-slate-300  text-xs font-medium text-slate-700  hover:bg-slate-100  transition-colors">
+                  <i data-lucide="reply" class="w-3.5 h-3.5"></i> Reply
+                </button>
+                <button id="btn-reply-all" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-slate-300  text-xs font-medium text-slate-700  hover:bg-slate-100  transition-colors">
+                  <i data-lucide="reply-all" class="w-3.5 h-3.5"></i> Reply All
+                </button>
+                <button id="btn-forward" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-full border border-slate-300  text-xs font-medium text-slate-700  hover:bg-slate-100  transition-colors">
+                  <i data-lucide="forward" class="w-3.5 h-3.5"></i> Forward
+                </button>
+              </div>
+
+              <div id="reply-box" class="hidden rounded-2xl border border-slate-200  bg-white  shadow-sm overflow-hidden animate-slide-up">
+                <div class="px-4 py-2.5 bg-slate-50  border-b border-slate-200  flex items-center justify-between text-xs">
+                  <span id="reply-mode-label" class="font-medium text-slate-700  truncate"></span>
+                  <button id="btn-cancel-reply" class="text-slate-400 hover:text-slate-600 p-1 rounded"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+                </div>
+                <div id="reply-to-field" class="hidden px-4 py-2 border-b border-slate-100  flex items-center gap-2 text-xs">
+                  <span class="text-slate-400 font-medium">To:</span>
+                  <input id="reply-forward-to" type="text" placeholder="recipient@example.com" class="flex-1 bg-transparent focus:outline-none text-slate-900 " />
+                </div>
+                <div id="reply-editor" contenteditable="true" data-placeholder="Write your reply..." class="editor-content p-4 min-h-[110px] max-h-60 overflow-y-auto text-sm leading-relaxed"></div>
+                <div class="px-3.5 py-2.5 bg-slate-50/70  border-t border-slate-100  flex items-center justify-between">
+                  <div class="flex items-center gap-1.5">
+                    <button id="btn-send-reply" class="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">
+                      <span>Send</span><i data-lucide="send" class="w-3 h-3"></i>
+                    </button>
+                    <button data-reply-cmd="bold" class="p-1.5 rounded-full hover:bg-slate-200  text-slate-600 "><i data-lucide="bold" class="w-3.5 h-3.5"></i></button>
+                    <button data-reply-cmd="italic" class="p-1.5 rounded-full hover:bg-slate-200  text-slate-600 "><i data-lucide="italic" class="w-3.5 h-3.5"></i></button>
+                    <button data-reply-cmd="insertUnorderedList" class="p-1.5 rounded-full hover:bg-slate-200  text-slate-600 "><i data-lucide="list" class="w-3.5 h-3.5"></i></button>
+                  </div>
+                  <button id="btn-discard-reply" class="p-1.5 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-50 "><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== MEET / VIDEO WORKSPACE ==================== -->
+    <div id="meet-workspace" class="hidden flex-1 flex items-center justify-center p-6 bg-[#f0f4f9]  overflow-y-auto">
+      <div class="max-w-lg w-full text-center bg-white  rounded-3xl p-8 sm:p-10 shadow-sm border border-slate-200/70  animate-fade-in">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-blue-100  text-blue-600  flex items-center justify-center mb-4">
+          <i data-lucide="video" class="w-8 h-8"></i>
+        </div>
+        <h2 class="text-xl font-semibold text-slate-900 ">Quick video meetings</h2>
+        <p class="text-sm text-slate-500  mt-1.5 mb-6">Generate a meeting link to share in an email or join an existing session.</p>
+
+        <div class="flex flex-col sm:flex-row gap-2.5 justify-center mb-5">
+          <button id="btn-new-meeting" class="px-5 py-2.5 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors">
+            <i data-lucide="video" class="w-4 h-4"></i>
+            <span>New meeting</span>
+          </button>
+          <div class="flex items-center bg-slate-100  rounded-full px-3 py-1 border border-slate-200 ">
+            <input id="meet-code-input" type="text" placeholder="Enter code" class="bg-transparent text-xs w-28 focus:outline-none px-1.5 text-slate-800 " />
+            <button id="btn-join-meeting" class="text-xs font-semibold text-blue-600  px-2 py-1 rounded-full hover:bg-blue-50 ">Join</button>
+          </div>
+        </div>
+
+        <div id="generated-meet-card" class="hidden text-left p-4 rounded-2xl bg-[#f0f4f9]  border border-slate-200/80 ">
+          <div class="text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1">Your meeting link</div>
+          <div class="flex items-center justify-between gap-2">
+            <code id="generated-meet-link" class="text-xs font-mono text-blue-700  truncate"></code>
+            <button id="btn-copy-meet-link" class="px-3 py-1 rounded-full bg-white  text-xs font-semibold shadow-sm hover:bg-slate-50 shrink-0">Copy</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COMPANION DRAWER (Calendar / Tasks / Notes) -->
+    <aside id="utility-drawer" class="hidden w-72 shrink-0 bg-white  border-l border-slate-200/80  flex flex-col z-30 shadow-lg">
+      <div class="h-14 px-4 border-b border-slate-100  flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <i id="utility-drawer-icon" data-lucide="calendar" class="w-4 h-4 text-blue-600 "></i>
+          <h2 id="utility-drawer-title" class="text-sm font-semibold">Calendar</h2>
+        </div>
+        <button id="btn-close-utility" class="p-1.5 rounded-full hover:bg-slate-100  text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div id="utility-drawer-body" class="flex-1 overflow-y-auto scroll-thin p-4"></div>
+    </aside>
+  </div>
+
+  <!-- FLOATING COMPOSE WINDOW -->
+  <div id="compose-modal" class="hidden fixed bottom-0 right-2 sm:right-6 w-[calc(100vw-1rem)] sm:w-[540px] max-w-[96vw] bg-white  rounded-t-3xl shadow-2xl border border-slate-200  z-50 flex flex-col animate-slide-up">
+    <div id="compose-header" class="px-5 py-3 bg-[#f0f4f9]  text-slate-800  rounded-t-3xl flex items-center justify-between cursor-pointer border-b border-slate-200/70 ">
+      <span id="compose-window-title" class="text-sm font-semibold truncate">New Message</span>
+      <div class="flex items-center gap-1">
+        <button id="btn-compose-min" class="p-1.5 rounded-full hover:bg-slate-200/70 " title="Minimize"><i data-lucide="minus" class="w-3.5 h-3.5"></i></button>
+        <button id="btn-compose-expand" class="hidden sm:flex p-1.5 rounded-full hover:bg-slate-200/70 " title="Expand"><i data-lucide="maximize-2" class="w-3.5 h-3.5"></i></button>
+        <button id="btn-compose-close" class="p-1.5 rounded-full hover:bg-slate-200/70 " title="Save & close"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>
+      </div>
+    </div>
+
+    <div id="compose-body" class="flex flex-col flex-1 min-h-0">
+      <div class="px-5 py-2.5 border-b border-slate-100  flex items-center gap-2 text-xs">
+        <span class="text-slate-400 w-10 shrink-0">To</span>
+        <input id="compose-to" type="text" placeholder="Recipients" class="flex-1 bg-transparent focus:outline-none text-slate-900  select-text" />
+        <button id="btn-toggle-ccbcc" class="text-slate-500 hover:text-slate-800  font-medium">Cc/Bcc</button>
+      </div>
+      <div id="compose-cc-row" class="hidden px-5 py-2.5 border-b border-slate-100  flex items-center gap-2 text-xs">
+        <span class="text-slate-400 w-10 shrink-0">Cc</span>
+        <input id="compose-cc" type="text" placeholder="Cc recipients" class="flex-1 bg-transparent focus:outline-none text-slate-900  select-text" />
+      </div>
+      <div id="compose-bcc-row" class="hidden px-5 py-2.5 border-b border-slate-100  flex items-center gap-2 text-xs">
+        <span class="text-slate-400 w-10 shrink-0">Bcc</span>
+        <input id="compose-bcc" type="text" placeholder="Bcc recipients" class="flex-1 bg-transparent focus:outline-none text-slate-900  select-text" />
+      </div>
+      <div class="px-5 py-2.5 border-b border-slate-100  flex items-center gap-2 text-xs">
+        <input id="compose-subject" type="text" placeholder="Subject" class="flex-1 bg-transparent focus:outline-none text-slate-900  font-medium select-text" />
+      </div>
+
+      <div id="compose-editor" contenteditable="true" data-placeholder="Compose email..." class="editor-content flex-1 min-h-[200px] max-h-[45vh] overflow-y-auto scroll-thin p-5 text-sm leading-relaxed select-text"></div>
+      <div id="compose-attachments" class="hidden px-5 py-2 border-t border-slate-100  flex flex-wrap gap-1.5"></div>
+
+      <div class="px-4 py-3 border-t border-slate-100  flex items-center justify-between gap-2 bg-slate-50/70 ">
+        <div class="flex items-center gap-1 flex-wrap">
+          <button id="btn-compose-send" class="inline-flex items-center gap-1.5 px-5 py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition-colors mr-1">
+            <span>Send</span><i data-lucide="send" class="w-3 h-3"></i>
+          </button>
+          <button data-compose-cmd="bold" class="p-1.5 rounded-full hover:bg-slate-200  text-slate-600 "><i data-lucide="bold" class="w-3.5 h-3.5"></i></button>
+          <button data-compose-cmd="italic" class="p-1.5 rounded-full hover:bg-slate-200  text-slate-600 "><i data-lucide="italic" class="w-3.5 h-3.5"></i></button>
+          <button data-compose-cmd="underline" class="p-1.5 rounded-full hover:bg-slate-200  text-slate-600 "><i data-lucide="underline" class="w-3.5 h-3.5"></i></button>
+          <button data-compose-cmd="insertUnorderedList" class="p-1.5 rounded-full hover:bg-slate-200  text-slate-600 "><i data-lucide="list" class="w-3.5 h-3.5"></i></button>
+          <label class="p-1.5 rounded-full hover:bg-slate-200  text-slate-600  cursor-pointer" title="Attach file">
+            <i data-lucide="paperclip" class="w-3.5 h-3.5"></i>
+            <input id="compose-file-input" type="file" multiple class="hidden" />
+          </label>
+        </div>
+        <div class="flex items-center gap-1">
+          <button id="btn-compose-external" type="button" class="text-[11px] font-medium text-blue-600 hover:bg-blue-50 px-2.5 py-1 rounded-full transition-colors" title="Open in your real email app (Gmail/Outlook)">Send via mail app</button>
+          <button id="btn-compose-draft" class="text-[11px] font-medium text-slate-500 hover:text-slate-800  px-2.5 py-1 rounded-full hover:bg-slate-200/70 ">Save draft</button>
+          <button id="btn-compose-discard" class="p-1.5 rounded-full text-slate-400 hover:text-rose-500 hover:bg-rose-50 " title="Discard"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NEW LABEL MODAL -->
+  <div id="label-modal" class="hidden fixed inset-0 bg-slate-900/45 flex items-center justify-center p-4 z-50">
+    <div class="bg-white  rounded-3xl shadow-2xl border border-slate-200  w-full max-w-xs p-6 animate-fade-in">
+      <h3 class="text-sm font-semibold mb-3">Create new label</h3>
+      <input id="new-label-name" type="text" placeholder="e.g., Clients, Receipts..." maxlength="24" class="w-full px-3.5 py-2.5 text-sm rounded-2xl border border-slate-200  bg-slate-50  focus:outline-none focus:ring-2 focus:ring-blue-500/40 mb-3" />
+      <div class="text-xs text-slate-500 mb-2">Color</div>
+      <div id="new-label-colors" class="flex items-center gap-2 mb-5"></div>
+      <div class="flex justify-end gap-2">
+        <button id="btn-cancel-label" class="px-4 py-2 rounded-full text-xs font-medium text-slate-600  hover:bg-slate-100 ">Cancel</button>
+        <button id="btn-save-label" class="px-5 py-2 rounded-full text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white">Create</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SHORTCUTS MODAL -->
+  <div id="shortcuts-modal" class="hidden fixed inset-0 bg-slate-900/45 flex items-center justify-center p-4 z-50">
+    <div class="bg-white  rounded-3xl shadow-2xl border border-slate-200  w-full max-w-md p-6 animate-fade-in">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="text-sm font-semibold flex items-center gap-2"><i data-lucide="keyboard" class="w-4 h-4 text-blue-600"></i> Keyboard Shortcuts</h3>
+        <button id="btn-close-shortcuts" class="p-1.5 rounded-full hover:bg-slate-100  text-slate-400"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div class="grid grid-cols-2 gap-x-6 gap-y-2.5 text-xs">
+        <div class="flex items-center justify-between"><span class="text-slate-600 ">Compose</span><kbd class="px-2 py-0.5 rounded bg-slate-100  border border-slate-200  font-mono">c</kbd></div>
+        <div class="flex items-center justify-between"><span class="text-slate-600 ">Search</span><kbd class="px-2 py-0.5 rounded bg-slate-100  border border-slate-200  font-mono">/</kbd></div>
+        <div class="flex items-center justify-between"><span class="text-slate-600 ">Next email</span><kbd class="px-2 py-0.5 rounded bg-slate-100  border border-slate-200  font-mono">j</kbd></div>
+        <div class="flex items-center justify-between"><span class="text-slate-600 ">Previous</span><kbd class="px-2 py-0.5 rounded bg-slate-100  border border-slate-200  font-mono">k</kbd></div>
+        <div class="flex items-center justify-between"><span class="text-slate-600 ">Archive</span><kbd class="px-2 py-0.5 rounded bg-slate-100  border border-slate-200  font-mono">e</kbd></div>
+        <div class="flex items-center justify-between"><span class="text-slate-600 ">Delete</span><kbd class="px-2 py-0.5 rounded bg-slate-100  border border-slate-200  font-mono">#</kbd></div>
+        <div class="flex items-center justify-between"><span class="text-slate-600 ">Star</span><kbd class="px-2 py-0.5 rounded bg-slate-100  border border-slate-200  font-mono">s</kbd></div>
+        <div class="flex items-center justify-between"><span class="text-slate-600 ">Mark unread</span><kbd class="px-2 py-0.5 rounded bg-slate-100  border border-slate-200  font-mono">u</kbd></div>
+        <div class="flex items-center justify-between"><span class="text-slate-600 ">Reply</span><kbd class="px-2 py-0.5 rounded bg-slate-100  border border-slate-200  font-mono">r</kbd></div>
+        <div class="flex items-center justify-between"><span class="text-slate-600 ">Help</span><kbd class="px-2 py-0.5 rounded bg-slate-100  border border-slate-200  font-mono">?</kbd></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- DELIVERY SETTINGS MODAL (Email API & SMTP Backend) -->
+  <div id="delivery-modal" class="hidden fixed inset-0 bg-slate-900/45 flex items-center justify-center p-4 z-50">
+    <div class="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-md p-6 animate-fade-in">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="text-sm font-semibold flex items-center gap-2">
+          <i data-lucide="server" class="w-4 h-4 text-blue-600"></i>
+          Email Delivery (API &amp; SMTP)
+        </h3>
+        <button id="btn-close-delivery" class="p-1.5 rounded-full hover:bg-slate-100 text-slate-400">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 leading-relaxed mb-4">
+        Connect your own MailFlow backend server to send real emails to Gmail or Outlook using <b>Resend (Email API)</b> or <b>SMTP</b>.
+      </p>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-medium text-slate-600 mb-1.5">Delivery mode</label>
+          <select id="delivery-mode-select" class="w-full h-10 px-3 rounded-xl border border-slate-200 bg-slate-50 text-xs font-medium text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-500/40">
+            <option value="local">Local browser only (MailFlow accounts)</option>
+            <option value="resend">Backend server — Email API (Resend)</option>
+            <option value="smtp">Backend server — SMTP (Gmail / Outlook)</option>
+          </select>
+        </div>
+
+        <div id="delivery-endpoint-group" class="hidden space-y-2">
+          <label for="delivery-url-input" class="block text-xs font-medium text-slate-600">Your hosted backend URL</label>
+          <input id="delivery-url-input" type="url" placeholder="https://your-mailflow-server.example.com" class="w-full h-10 px-3.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-500/40 select-text" />
+          <div class="flex items-center justify-between gap-2 pt-0.5">
+            <button id="btn-test-delivery" type="button" class="px-3.5 py-1.5 rounded-full border border-slate-200 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors">Test connection</button>
+            <span id="delivery-test-status" class="text-[11px] font-medium text-slate-500 truncate"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 mt-5 pt-3 border-t border-slate-100">
+        <button id="btn-cancel-delivery" type="button" class="px-4 py-2 rounded-full text-xs font-medium text-slate-600 hover:bg-slate-100">Cancel</button>
+        <button id="btn-save-delivery" type="button" class="px-5 py-2 rounded-full text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white">Save settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST CONTAINER -->
+  <div id="toast-container" class="fixed bottom-5 left-5 z-[120] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'mailflow_v3_data';
+      // Force light mode & remove any legacy dark-mode cache
+      document.documentElement.classList.remove('dark');
+      try {
+        localStorage.removeItem('mailflow_v2_data');
+        localStorage.removeItem('mailflow_state_v1');
+      } catch (e) {}
+
+      const SESSION_KEY = 'mailflow_v2_session';
+      const ACCOUNTS_KEY = 'mailflow_v3_accounts';
+
+      function loadAccounts() {
+        try {
+          const raw = localStorage.getItem(ACCOUNTS_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') return parsed;
+          }
+        } catch (e) {}
+        return {};
+      }
+
+      function saveAccounts(accounts) {
+        try {
+          localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accounts));
+        } catch (e) {}
+      }
+
+      const LABEL_COLORS = {
+        blue: { dot: 'bg-blue-500', pill: 'bg-blue-50 text-blue-700  ' },
+        emerald: { dot: 'bg-emerald-500', pill: 'bg-emerald-50 text-emerald-700  ' },
+        amber: { dot: 'bg-amber-500', pill: 'bg-amber-50 text-amber-700  ' },
+        purple: { dot: 'bg-purple-500', pill: 'bg-purple-50 text-purple-700  ' },
+        rose: { dot: 'bg-rose-500', pill: 'bg-rose-50 text-rose-700  ' },
+        slate: { dot: 'bg-slate-500', pill: 'bg-slate-100 text-slate-700  ' }
+      };
+
+      const AVATAR_BG = [
+        'bg-blue-600', 'bg-indigo-600', 'bg-emerald-600', 'bg-amber-600',
+        'bg-rose-600', 'bg-purple-600', 'bg-cyan-600', 'bg-teal-600'
+      ];
+
+      function getInitials(name) {
+        if (!name) return 'U';
+        const parts = name.trim().split(/\s+/);
+        return (parts[0][0] + (parts[1] ? parts[1][0] : '')).toUpperCase();
+      }
+
+      function getAvatarColor(str) {
+        let h = 0;
+        for (let i = 0; i < (str || '').length; i++) h = str.charCodeAt(i) + ((h << 5) - h);
+        return AVATAR_BG[Math.abs(h) % AVATAR_BG.length];
+      }
+
+      function escapeHtml(text) {
+        const div = document.createElement('div');
+        div.textContent = text == null ? '' : String(text);
+        return div.innerHTML;
+      }
+
+      function stripHtml(html) {
+        const spaced = (html || '').replace(/<\/(p|li|div|h[1-6])>|<br\s*\/?>/gi, ' ');
+        const tmp = document.createElement('div');
+        tmp.innerHTML = spaced;
+        return (tmp.textContent || tmp.innerText || '').replace(/\s+/g, ' ').trim();
+      }
+
+      function defaultSeedData(user) {
+        const email = user ? user.email : 'guest@mailflow.app';
+        const name = user ? user.name : 'Guest User';
+        return {
+          labels: [
+            { id: 'work', name: 'Work', color: 'blue' },
+            { id: 'projects', name: 'Projects', color: 'purple' },
+            { id: 'finance', name: 'Finance', color: 'emerald' },
+            { id: 'travel', name: 'Travel', color: 'amber' },
+            { id: 'personal', name: 'Personal', color: 'rose' }
+          ],
+          emails: [
+            {
+              id: 'em-1', folder: 'inbox', category: 'primary',
+              senderName: 'MailFlow Team', senderEmail: 'welcome@mailflow.app',
+              to: email, cc: '',
+              subject: `Welcome to MailFlow, ${name.split(' ')[0]}!`,
+              time: 'Just now', unread: true, starred: true, flagged: false,
+              labels: ['personal'], snoozedUntil: null,
+              attachments: [],
+              messages: [{
+                id: 'm-1', fromName: 'MailFlow Team', fromEmail: 'welcome@mailflow.app',
+                to: email, time: 'Just now',
+                body: `<p>Hi ${escapeHtml(name.split(' ')[0])},</p><p>Welcome to your clean MailFlow inbox. Click <b>Compose</b> to send a message, use the left rail to open <b>Meet</b>, Calendar, Tasks, and Notes, or organize emails with custom labels.</p>`
+              }]
+            }
+          ],
+          calendarEvents: [],
+          tasks: [],
+          notes: '',
+          settings: {
+            darkMode: false,
+            layout: 'split',
+            compact: false,
+            listWidth: 440
+          }
+        };
+      }
+
+      // Auth & session
+      let session = loadSession();
+      let state = session ? loadState(session) : null;
+      let ui = {
+        mode: 'mail', // 'mail' | 'meet'
+        authMode: 'signin',
+        pendingSignup: null, // 'signin' | 'signup'
+        folder: 'inbox',
+        tab: 'primary', // 'primary' | 'social' | 'promotions'
+        search: '',
+        filterUnread: false,
+        filterStarred: false,
+        filterFlagged: false,
+        filterAttachment: false,
+        selectedEmailId: null,
+        checkedIds: new Set(),
+        expandedMsgIds: new Set(),
+        utilityOpen: null,
+        composeDraftId: null,
+        composeAttachments: [],
+        composeExpanded: false,
+        composeMinimized: false,
+        replyMode: 'reply',
+        selectedNewLabelColor: 'blue',
+        pendingUndoTimer: null
+      };
+
+      function loadSession() {
+        try {
+          const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (p && p.email) return p;
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      function saveSession(user, remember) {
+        try {
+          localStorage.removeItem(SESSION_KEY);
+          sessionStorage.removeItem(SESSION_KEY);
+          if (user) {
+            const store = remember ? localStorage : sessionStorage;
+            store.setItem(SESSION_KEY, JSON.stringify(user));
+          }
+        } catch (e) {}
+      }
+
+      function getDataKey(user) {
+        return `${STORAGE_KEY}_${(user.email || 'guest').toLowerCase()}`;
+      }
+
+      function loadState(user) {
+        try {
+          const raw = localStorage.getItem(getDataKey(user));
+          if (raw) {
+            const p = JSON.parse(raw);
+            if (p && Array.isArray(p.emails) && Array.isArray(p.labels)) return p;
+          }
+        } catch (e) {}
+        return defaultSeedData(user);
+      }
+
+      function saveState() {
+        if (!session || !state) return;
+        try {
+          localStorage.setItem(getDataKey(session), JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      function deliverToRecipients(recipientStr, ccStr, baseEmail, isReply = false) {
+        const rawList = [recipientStr, ccStr]
+          .filter(Boolean)
+          .join(',')
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean);
+
+        const unique = [...new Set(rawList.map(s => s.toLowerCase()))];
+        let deliveredCount = 0;
+
+        unique.forEach(addrKey => {
+          const targetKey = `${STORAGE_KEY}_${addrKey}`;
+          let targetData = null;
+          try {
+            const raw = localStorage.getItem(targetKey);
+            if (raw) {
+              const p = JSON.parse(raw);
+              if (p && Array.isArray(p.emails)) targetData = p;
+            }
+          } catch (e) {}
+
+          if (!targetData) {
+            const accs = loadAccounts();
+            const acc = accs[addrKey];
+            const fallbackName = acc ? acc.name : addrKey.split('@')[0];
+            targetData = defaultSeedData({ name: fallbackName, email: addrKey });
+          }
+
+          if (isReply) {
+            // Try appending to matching thread by subject
+            const match = targetData.emails.find(e => e.subject === baseEmail.subject && e.folder !== 'trash');
+            if (match) {
+              match.messages.push(baseEmail.messages[baseEmail.messages.length - 1]);
+              match.time = 'Just now';
+              match.unread = true;
+              if (match.folder === 'archive') match.folder = 'inbox';
+            } else {
+              targetData.emails.unshift({
+                ...baseEmail,
+                id: 'em-in-' + Date.now() + '-' + Math.floor(Math.random() * 9999),
+                folder: 'inbox',
+                category: 'primary',
+                unread: true,
+                starred: false,
+                flagged: false,
+                labels: [],
+                snoozedUntil: null
+              });
+            }
+          } else {
+            // Deliver as new unread message in recipient's Inbox
+            if (addrKey === (session && session.email ? session.email.toLowerCase() : '')) {
+              // Sending to yourself: add directly to current live state
+              state.emails.unshift({
+                ...baseEmail,
+                id: 'em-self-' + Date.now() + '-' + Math.floor(Math.random() * 9999),
+                folder: 'inbox',
+                category: 'primary',
+                unread: true,
+                starred: false,
+                flagged: false,
+                labels: [],
+                snoozedUntil: null
+              });
+            } else {
+              targetData.emails.unshift({
+                ...baseEmail,
+                id: 'em-in-' + Date.now() + '-' + Math.floor(Math.random() * 9999),
+                folder: 'inbox',
+                category: 'primary',
+                unread: true,
+                starred: false,
+                flagged: false,
+                labels: [],
+                snoozedUntil: null
+              });
+            }
+          }
+
+          if (addrKey !== (session && session.email ? session.email.toLowerCase() : '')) {
+            try { localStorage.setItem(targetKey, JSON.stringify(targetData)); } catch (e) {}
+          }
+          deliveredCount++;
+        });
+
+        return deliveredCount;
+      }
+
+      function refreshIcons() {
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      }
+
+      function showToast(message, actionLabel = null, actionFn = null, duration = 4200) {
+        const container = document.getElementById('toast-container');
+        const toast = document.createElement('div');
+        toast.className = 'pointer-events-auto bg-slate-900  text-white text-xs font-medium px-4 py-3 rounded-2xl shadow-xl border border-slate-700/60 flex items-center gap-3 animate-slide-up max-w-sm';
+        const span = document.createElement('span');
+        span.textContent = message;
+        toast.appendChild(span);
+        if (actionLabel && actionFn) {
+          const btn = document.createElement('button');
+          btn.className = 'text-sky-300 hover:text-sky-200 font-semibold uppercase tracking-wide shrink-0';
+          btn.textContent = actionLabel;
+          btn.addEventListener('click', () => {
+            actionFn();
+            toast.remove();
+          });
+          toast.appendChild(btn);
+        }
+        container.appendChild(toast);
+        setTimeout(() => {
+          toast.style.opacity = '0';
+          toast.style.transition = 'opacity 0.2s ease';
+          setTimeout(() => toast.remove(), 220);
+        }, duration);
+      }
+
+      // ---------- AUTH FLOW ----------
+      function showAuthScreen() {
+        document.getElementById('auth-screen').classList.remove('hidden');
+        document.getElementById('app-shell').classList.add('hidden');
+        refreshIcons();
+      }
+
+      function enterApp(user, remember = true) {
+        session = user;
+        saveSession(user, remember);
+        state = loadState(user);
+        ui.folder = 'inbox';
+        ui.tab = 'primary';
+        ui.mode = 'mail';
+        ui.selectedEmailId = null;
+        ui.checkedIds.clear();
+        document.getElementById('auth-screen').classList.add('hidden');
+        document.getElementById('app-shell').classList.remove('hidden');
+
+        // Populate account identity
+        const initials = getInitials(user.name);
+        document.getElementById('btn-account-menu').textContent = initials;
+        document.getElementById('account-menu-avatar').textContent = initials;
+        document.getElementById('account-menu-name').textContent = user.name;
+        document.getElementById('account-menu-email').textContent = user.email;
+
+        applyPreferences();
+        renderAll();
+      }
+
+      function setAuthMode(mode) {
+        ui.authMode = mode;
+        const tabIn = document.getElementById('auth-tab-signin');
+        const tabUp = document.getElementById('auth-tab-signup');
+        const nameGroup = document.getElementById('auth-name-group');
+        const submitBtn = document.getElementById('auth-submit-btn');
+        const sub = document.getElementById('auth-subtitle');
+        const err = document.getElementById('auth-error');
+        err.classList.add('hidden');
+        document.getElementById('auth-code-step').classList.add('hidden');
+        document.getElementById('auth-recover-step').classList.add('hidden');
+        document.getElementById('auth-form').classList.remove('hidden');
+        document.getElementById('btn-guest-signin').classList.remove('hidden');
+        document.getElementById('auth-or-divider').classList.remove('hidden');
+        document.getElementById('auth-tab-signin').parentElement.classList.remove('hidden');
+
+        if (mode === 'signup') {
+          tabUp.className = 'py-2 rounded-xl text-xs font-semibold transition-all bg-white  text-slate-900  shadow-sm';
+          tabIn.className = 'py-2 rounded-xl text-xs font-semibold transition-all text-slate-500  hover:text-slate-800';
+          nameGroup.classList.remove('hidden');
+          sub.textContent = 'Create your local MailFlow workspace account';
+          submitBtn.innerHTML = '<span>Create account</span><i data-lucide="arrow-right" class="w-4 h-4"></i>';
+        } else {
+          tabIn.className = 'py-2 rounded-xl text-xs font-semibold transition-all bg-white  text-slate-900  shadow-sm';
+          tabUp.className = 'py-2 rounded-xl text-xs font-semibold transition-all text-slate-500  hover:text-slate-800';
+          nameGroup.classList.add('hidden');
+          sub.textContent = 'Sign in to open your inbox and workspace';
+          submitBtn.innerHTML = '<span>Sign in</span><i data-lucide="arrow-right" class="w-4 h-4"></i>';
+        }
+        refreshIcons();
+      }
+
+      // ---------- APP HELPERS ----------
+      function getEmailById(id) {
+        return state ? (state.emails.find(e => e.id === id) || null) : null;
+      }
+
+      function getLabelById(id) {
+        return state ? (state.labels.find(l => l.id === id) || null) : null;
+      }
+
+      function isDesktopSplit() {
+        return window.innerWidth >= 1024 && state && state.settings.layout === 'split';
+      }
+
+      function applyPreferences() {
+        if (!state) return;
+        state.settings.darkMode = false;
+        document.documentElement.classList.remove('dark');
+        document.body.classList.toggle('density-compact', Boolean(state.settings.compact));
+
+        const lStat = document.getElementById('menu-layout-status');
+        lStat.textContent = state.settings.layout === 'split' ? 'ON' : 'OFF';
+        lStat.className = state.settings.layout === 'split'
+          ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100  text-blue-700 '
+          : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100  text-slate-600 ';
+
+        const dStat = document.getElementById('menu-density-status');
+        dStat.textContent = state.settings.compact ? 'ON' : 'OFF';
+        dStat.className = state.settings.compact
+          ? 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100  text-blue-700 '
+          : 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100  text-slate-600 ';
+
+        const dBadge = document.getElementById('menu-delivery-badge');
+        if (dBadge) {
+          const dm = state.settings.deliveryMode || 'local';
+          if (dm === 'resend') {
+            dBadge.textContent = 'Resend';
+            dBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-blue-100 text-blue-700';
+          } else if (dm === 'smtp') {
+            dBadge.textContent = 'SMTP';
+            dBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700';
+          } else {
+            dBadge.textContent = 'Local';
+            dBadge.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600';
+          }
+        }
+        updatePaneVisibility();
+      }
+
+      function updatePaneVisibility() {
+        if (!state) return;
+        const mailWs = document.getElementById('mail-workspace');
+        const meetWs = document.getElementById('meet-workspace');
+        const mailPill = document.getElementById('rail-pill-mail');
+        const meetPill = document.getElementById('rail-pill-meet');
+
+        if (ui.mode === 'meet') {
+          mailWs.classList.add('hidden');
+          meetWs.classList.remove('hidden');
+          meetPill.className = 'w-14 h-9 rounded-full bg-[#c2e7ff]  flex items-center justify-center text-[#001d35]  transition-colors';
+          mailPill.className = 'relative w-14 h-9 rounded-full hover:bg-slate-200/70  flex items-center justify-center text-slate-600  transition-colors';
+          return;
+        }
+        mailWs.classList.remove('hidden');
+        meetWs.classList.add('hidden');
+        mailPill.className = 'relative w-14 h-9 rounded-full bg-[#c2e7ff]  flex items-center justify-center text-[#001d35]  transition-colors';
+        meetPill.className = 'w-14 h-9 rounded-full hover:bg-slate-200/70  flex items-center justify-center text-slate-600  transition-colors';
+
+        const listPane = document.getElementById('list-pane');
+        const resizer = document.getElementById('pane-resizer');
+        const readingPane = document.getElementById('reading-pane');
+        const emptyState = document.getElementById('reading-empty');
+        const contentState = document.getElementById('reading-pane-content');
+        const backBtn = document.getElementById('btn-back-to-list');
+
+        if (isDesktopSplit()) {
+          listPane.classList.remove('hidden', 'flex-1');
+          listPane.style.width = `${Math.max(320, Math.min(720, state.settings.listWidth || 440))}px`;
+          resizer.classList.remove('hidden');
+          readingPane.classList.remove('hidden');
+          backBtn.classList.add('hidden');
+        } else {
+          listPane.style.width = '';
+          listPane.classList.add('flex-1');
+          resizer.classList.add('hidden');
+          backBtn.classList.remove('hidden');
+          if (ui.selectedEmailId) {
+            listPane.classList.add('hidden');
+            readingPane.classList.remove('hidden');
+          } else {
+            listPane.classList.remove('hidden');
+            readingPane.classList.add('hidden');
+          }
+        }
+
+        if (ui.selectedEmailId && getEmailById(ui.selectedEmailId)) {
+          emptyState.classList.add('hidden');
+          contentState.classList.remove('hidden');
+        } else {
+          emptyState.classList.remove('hidden');
+          contentState.classList.add('hidden');
+        }
+      }
+
+      function getFilteredEmails() {
+        if (!state) return [];
+        const hasSearchOrFilter = ui.search.trim() || ui.filterUnread || ui.filterStarred || ui.filterFlagged || ui.filterAttachment;
+        return state.emails.filter(e => {
+          if (ui.folder === 'starred') {
+            if (!e.starred || e.folder === 'trash' || e.folder === 'spam') return false;
+          } else if (ui.folder.startsWith('label:')) {
+            const lbl = ui.folder.slice(6);
+            if (!e.labels.includes(lbl) || e.folder === 'trash' || e.folder === 'spam') return false;
+          } else if (ui.folder === 'inbox') {
+            if (e.folder !== 'inbox') return false;
+            if (!hasSearchOrFilter && e.category !== ui.tab) return false;
+          } else {
+            if (e.folder !== ui.folder) return false;
+          }
+
+          if (ui.filterUnread && !e.unread) return false;
+          if (ui.filterStarred && !e.starred) return false;
+          if (ui.filterFlagged && !e.flagged) return false;
+          if (ui.filterAttachment && (!e.attachments || e.attachments.length === 0)) return false;
+
+          if (ui.search.trim()) {
+            const q = ui.search.toLowerCase();
+            const hay = [e.senderName, e.senderEmail, e.to, e.subject, ...e.messages.map(m => stripHtml(m.body))].join(' ').toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+      }
+
+      function openDrawer() {
+        document.getElementById('nav-drawer').classList.remove('-translate-x-full');
+        document.getElementById('sidebar-backdrop').classList.remove('hidden');
+      }
+
+      function closeDrawer() {
+        document.getElementById('nav-drawer').classList.add('-translate-x-full');
+        document.getElementById('sidebar-backdrop').classList.add('hidden');
+      }
+
+      function renderSidebar() {
+        if (!state) return;
+        const inboxUnread = state.emails.filter(e => e.folder === 'inbox' && e.unread).length;
+        const railBadge = document.getElementById('rail-unread-badge');
+        if (inboxUnread > 0) {
+          railBadge.textContent = inboxUnread > 99 ? '99+' : inboxUnread;
+          railBadge.classList.remove('hidden');
+        } else {
+          railBadge.classList.add('hidden');
+        }
+
+        const folders = [
+          { id: 'inbox', name: 'Inbox', icon: 'inbox', count: inboxUnread },
+          { id: 'starred', name: 'Starred', icon: 'star', count: state.emails.filter(e => e.starred && e.folder !== 'trash' && e.folder !== 'spam').length, muted: true },
+          { id: 'snoozed', name: 'Snoozed', icon: 'clock', count: state.emails.filter(e => e.folder === 'snoozed').length, muted: true },
+          { id: 'sent', name: 'Sent', icon: 'send', count: 0 },
+          { id: 'drafts', name: 'Drafts', icon: 'file-text', count: state.emails.filter(e => e.folder === 'drafts').length, muted: true },
+          { id: 'archive', name: 'Archive', icon: 'archive', count: 0 },
+          { id: 'spam', name: 'Spam', icon: 'shield-alert', count: state.emails.filter(e => e.folder === 'spam' && e.unread).length, muted: true },
+          { id: 'trash', name: 'Trash', icon: 'trash-2', count: 0 }
+        ];
+
+        const fList = document.getElementById('folders-list');
+        fList.innerHTML = folders.map(f => {
+          const active = ui.folder === f.id;
+          return `
+            <button data-folder="${f.id}" class="folder-btn w-full flex items-center justify-between px-4 py-2.5 rounded-full text-sm transition-colors ${
+              active
+                ? 'bg-[#c2e7ff]  text-[#001d35]  font-semibold'
+                : 'text-slate-700  hover:bg-slate-200/60  font-medium'
+            }">
+              <span class="flex items-center gap-3.5 min-w-0">
+                <i data-lucide="${f.icon}" class="w-4 h-4 shrink-0"></i>
+                <span class="truncate">${f.name}</span>
+              </span>
+              ${f.count > 0 ? `<span class="text-xs font-semibold ${f.muted ? 'opacity-70' : ''}">${f.count}</span>` : ''}
+            </button>
+          `;
+        }).join('');
+
+        fList.querySelectorAll('.folder-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.mode = 'mail';
+            ui.folder = btn.dataset.folder;
+            ui.tab = 'primary';
+            ui.checkedIds.clear();
+            if (!isDesktopSplit()) ui.selectedEmailId = null;
+            closeDrawer();
+            renderAll();
+          });
+        });
+
+        const lList = document.getElementById('labels-list');
+        lList.innerHTML = state.labels.map(l => {
+          const active = ui.folder === `label:${l.id}`;
+          const c = LABEL_COLORS[l.color] || LABEL_COLORS.slate;
+          const cnt = state.emails.filter(e => e.labels.includes(l.id) && e.folder !== 'trash' && e.folder !== 'spam').length;
+          return `
+            <button data-folder="label:${l.id}" class="label-nav-btn w-full flex items-center justify-between px-4 py-2 rounded-full text-xs font-medium transition-colors ${
+              active ? 'bg-slate-200/80  text-slate-900  font-semibold' : 'text-slate-600  hover:bg-slate-200/50 '
+            }">
+              <span class="flex items-center gap-3 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full ${c.dot} shrink-0"></span>
+                <span class="truncate">${escapeHtml(l.name)}</span>
+              </span>
+              ${cnt > 0 ? `<span class="text-[11px] text-slate-400">${cnt}</span>` : ''}
+            </button>
+          `;
+        }).join('');
+
+        lList.querySelectorAll('.label-nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.mode = 'mail';
+            ui.folder = btn.dataset.folder;
+            ui.checkedIds.clear();
+            if (!isDesktopSplit()) ui.selectedEmailId = null;
+            closeDrawer();
+            renderAll();
+          });
+        });
+      }
+
+      function renderToolbarAndBanners() {
+        const filtered = getFilteredEmails();
+        const defTb = document.getElementById('toolbar-default');
+        const bulkTb = document.getElementById('toolbar-bulk');
+        const cb = document.getElementById('checkbox-select-all');
+        const titleEl = document.getElementById('list-section-title');
+        const backCatBtn = document.getElementById('btn-back-category');
+
+        if (ui.checkedIds.size > 0) {
+          defTb.classList.add('hidden');
+          bulkTb.classList.remove('hidden');
+          bulkTb.classList.add('flex');
+          document.getElementById('bulk-count').textContent = ui.checkedIds.size;
+        } else {
+          defTb.classList.remove('hidden');
+          bulkTb.classList.add('hidden');
+          bulkTb.classList.remove('flex');
+        }
+
+        if (filtered.length > 0 && filtered.every(e => ui.checkedIds.has(e.id))) {
+          cb.checked = true; cb.indeterminate = false;
+        } else if (filtered.some(e => ui.checkedIds.has(e.id))) {
+          cb.checked = false; cb.indeterminate = true;
+        } else {
+          cb.checked = false; cb.indeterminate = false;
+        }
+
+        if (ui.folder === 'inbox') {
+          const cap = ui.tab.charAt(0).toUpperCase() + ui.tab.slice(1);
+          titleEl.textContent = cap;
+          backCatBtn.classList.toggle('hidden', ui.tab === 'primary');
+        } else if (ui.folder.startsWith('label:')) {
+          const l = getLabelById(ui.folder.slice(6));
+          titleEl.textContent = l ? l.name : 'Label';
+          backCatBtn.classList.add('hidden');
+        } else {
+          titleEl.textContent = ui.folder.charAt(0).toUpperCase() + ui.folder.slice(1);
+          backCatBtn.classList.add('hidden');
+        }
+
+        // Unread filter button style
+        const uBtn = document.getElementById('btn-toggle-unread-filter');
+        uBtn.className = ui.filterUnread
+          ? 'px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-600 text-white transition-colors'
+          : 'px-2.5 py-1 rounded-full text-[11px] font-medium text-slate-500  hover:bg-white  transition-colors';
+
+        // Active filter bar
+        const fBar = document.getElementById('active-filter-bar');
+        const chips = [];
+        if (ui.search.trim()) chips.push(`Search: "${escapeHtml(ui.search.trim())}"`);
+        if (ui.filterUnread) chips.push('Unread');
+        if (ui.filterStarred) chips.push('Starred');
+        if (ui.filterFlagged) chips.push('Flagged');
+        if (ui.filterAttachment) chips.push('Has file');
+        if (chips.length) {
+          fBar.classList.remove('hidden');
+          document.getElementById('active-filter-text').innerHTML = chips.map(c => `<span class="px-2 py-0.5 rounded-full bg-white/90  font-medium">${c}</span>`).join('');
+        } else {
+          fBar.classList.add('hidden');
+        }
+
+        // Trash / Spam banner
+        const tBan = document.getElementById('trash-banner');
+        if ((ui.folder === 'trash' || ui.folder === 'spam') && filtered.length > 0) {
+          tBan.classList.remove('hidden');
+          document.getElementById('trash-banner-text').textContent = ui.folder === 'trash'
+            ? 'Messages in Trash are removed when emptied.'
+            : 'Messages in Spam are quarantined from Inbox.';
+        } else {
+          tBan.classList.add('hidden');
+        }
+      }
+
+      function renderEmailList() {
+        const container = document.getElementById('email-list');
+        const emails = getFilteredEmails();
+        const hasSearchOrFilter = ui.search.trim() || ui.filterUnread || ui.filterStarred || ui.filterFlagged || ui.filterAttachment;
+
+        let summaryCardsHtml = '';
+        if (ui.folder === 'inbox' && ui.tab === 'primary' && !hasSearchOrFilter) {
+          const promoEmails = state.emails.filter(e => e.folder === 'inbox' && e.category === 'promotions');
+          const socialEmails = state.emails.filter(e => e.folder === 'inbox' && e.category === 'social');
+          if (promoEmails.length > 0) {
+            const pUnread = promoEmails.filter(e => e.unread).length;
+            const latestPromo = promoEmails[0];
+            summaryCardsHtml += `
+              <button data-goto-tab="promotions" class="category-card w-full text-left bg-white  rounded-2xl px-4 py-3 flex items-center gap-3.5 shadow-sm border border-transparent hover:border-emerald-200  transition-all">
+                <div class="w-9 h-9 rounded-full bg-emerald-50  text-emerald-600  flex items-center justify-center shrink-0">
+                  <i data-lucide="tag" class="w-4 h-4"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-semibold text-slate-900 ">Promotions</span>
+                    ${pUnread > 0 ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100  text-emerald-800 ">${pUnread} new</span>` : ''}
+                  </div>
+                  <div class="text-xs text-slate-500  truncate mt-0.5">${escapeHtml(latestPromo.senderName)} — ${escapeHtml(latestPromo.subject)}</div>
+                </div>
+              </button>
+            `;
+          }
+          if (socialEmails.length > 0) {
+            const sUnread = socialEmails.filter(e => e.unread).length;
+            const latestSoc = socialEmails[0];
+            summaryCardsHtml += `
+              <button data-goto-tab="social" class="category-card w-full text-left bg-white  rounded-2xl px-4 py-3 flex items-center gap-3.5 shadow-sm border border-transparent hover:border-blue-200  transition-all">
+                <div class="w-9 h-9 rounded-full bg-blue-50  text-blue-600  flex items-center justify-center shrink-0">
+                  <i data-lucide="users" class="w-4 h-4"></i>
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-sm font-semibold text-slate-900 ">Social</span>
+                    ${sUnread > 0 ? `<span class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-blue-100  text-blue-800 ">${sUnread} new</span>` : ''}
+                  </div>
+                  <div class="text-xs text-slate-500  truncate mt-0.5">${escapeHtml(latestSoc.senderName)} — ${escapeHtml(latestSoc.subject)}</div>
+                </div>
+              </button>
+            `;
+          }
+        }
+
+        if (emails.length === 0) {
+          container.innerHTML = summaryCardsHtml + `
+            <div class="bg-white  rounded-3xl py-16 px-6 text-center shadow-sm">
+              <div class="w-12 h-12 mx-auto rounded-2xl bg-slate-100  flex items-center justify-center mb-3">
+                <i data-lucide="inbox" class="w-6 h-6 text-slate-400"></i>
+              </div>
+              <p class="text-sm font-semibold text-slate-700 ">No conversations here</p>
+              <p class="text-xs text-slate-400 mt-1">${ui.search ? 'Try another search term or clear filters.' : 'You are all caught up!'}</p>
+            </div>
+          `;
+        } else {
+          container.innerHTML = summaryCardsHtml + emails.map(e => {
+            const isSel = ui.selectedEmailId === e.id;
+            const isChk = ui.checkedIds.has(e.id);
+            const last = e.messages[e.messages.length - 1];
+            const snippet = stripHtml(last ? last.body : '').slice(0, 100);
+            const senderLabel = e.folder === 'sent' ? `To: ${e.to.split(',')[0]}` : (e.folder === 'drafts' ? 'Draft' : e.senderName);
+            const lblChips = e.labels.map(lid => {
+              const l = getLabelById(lid);
+              if (!l) return '';
+              const c = LABEL_COLORS[l.color] || LABEL_COLORS.slate;
+              return `<span class="text-[10px] font-medium px-2 py-0.5 rounded-full ${c.pill}">${escapeHtml(l.name)}</span>`;
+            }).join('');
+
+            return `
+              <div data-id="${e.id}" class="email-row group relative bg-white  rounded-2xl px-3.5 py-3 flex items-start gap-3 cursor-pointer shadow-sm border transition-all ${
+                isSel
+                  ? 'border-blue-400/70 bg-blue-50/70   ring-1 ring-blue-400/30'
+                  : isChk
+                    ? 'border-blue-300 bg-blue-50/40 '
+                    : 'border-transparent hover:border-slate-200  hover:shadow'
+              }">
+                <!-- Avatar (click or hover checkbox) -->
+                <div class="relative shrink-0 mt-0.5">
+                  <div class="w-10 h-10 rounded-full ${e.folder === 'drafts' ? 'bg-rose-100 text-rose-600  ' : getAvatarColor(e.senderName) + ' text-white'} text-xs font-semibold flex items-center justify-center transition-opacity ${isChk ? 'opacity-0' : 'group-hover:opacity-0'}">
+                    ${e.folder === 'drafts' ? '<i data-lucide="pencil" class="w-4 h-4"></i>' : getInitials(e.senderName)}
+                  </div>
+                  <div class="absolute inset-0 flex items-center justify-center ${isChk ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity">
+                    <input type="checkbox" data-check="${e.id}" ${isChk ? 'checked' : ''} class="row-checkbox w-4 h-4 rounded border-slate-300  text-blue-600 focus:ring-blue-500 cursor-pointer" />
+                  </div>
+                </div>
+
+                <!-- Content -->
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="text-[14px] truncate ${e.unread ? 'font-bold text-slate-900 ' : 'font-medium text-slate-700 '} ${e.folder === 'drafts' ? 'text-rose-600 ' : ''}">
+                        ${escapeHtml(senderLabel)}
+                      </span>
+                      ${e.messages.length > 1 ? `<span class="text-[10px] font-medium text-slate-400">${e.messages.length}</span>` : ''}
+                      ${e.flagged ? `<i data-lucide="flag" class="w-3 h-3 text-rose-500 fill-rose-500 shrink-0"></i>` : ''}
+                    </div>
+                    <div class="row-meta-time flex items-center gap-1.5 shrink-0 transition-opacity">
+                      <span class="text-[11px] whitespace-nowrap ${e.unread ? 'font-semibold text-slate-900 ' : 'text-slate-400'}">${e.snoozedUntil ? 'Snoozed' : escapeHtml(e.time)}</span>
+                      ${e.unread ? `<span class="w-2 h-2 rounded-full bg-slate-600  shrink-0"></span>` : ''}
+                    </div>
+                  </div>
+
+                  <div class="flex items-center justify-between gap-2 mt-0.5">
+                    <div class="flex-1 min-w-0">
+                      <div class="text-[13px] truncate ${e.unread ? 'font-semibold text-slate-900 ' : 'text-slate-700 '}">
+                        ${escapeHtml(e.subject || '(No subject)')}
+                      </div>
+                      <div class="row-snippet text-xs text-slate-500  truncate mt-0.5">
+                        ${escapeHtml(snippet)}
+                      </div>
+                    </div>
+                    <button data-star="${e.id}" class="row-star p-1 rounded-full hover:bg-slate-100  text-slate-400 hover:text-amber-500 shrink-0 transition-colors" title="Star">
+                      <i data-lucide="star" class="w-4 h-4 ${e.starred ? 'fill-amber-400 text-amber-400' : ''}"></i>
+                    </button>
+                  </div>
+
+                  ${(lblChips || (e.attachments && e.attachments.length > 0)) ? `
+                    <div class="flex items-center gap-1.5 flex-wrap mt-2">
+                      ${lblChips}
+                      ${e.attachments && e.attachments.length > 0 ? `<span class="inline-flex items-center gap-1 text-[10px] font-medium text-slate-500  bg-slate-100  px-2 py-0.5 rounded-full"><i data-lucide="paperclip" class="w-2.5 h-2.5"></i>${e.attachments.length} file${e.attachments.length > 1 ? 's' : ''}</span>` : ''}
+                    </div>
+                  ` : ''}
+                </div>
+
+                <!-- Hover Quick Actions -->
+                <div class="row-actions opacity-0 pointer-events-none transition-opacity absolute right-3 top-2.5 flex items-center gap-0.5 bg-white/95  backdrop-blur rounded-full shadow border border-slate-200  px-1 py-0.5">
+                  <button data-qaction="archive" data-qid="${e.id}" class="p-1.5 rounded-full hover:bg-slate-100  text-slate-600 " title="Archive"><i data-lucide="archive" class="w-3.5 h-3.5"></i></button>
+                  <button data-qaction="delete" data-qid="${e.id}" class="p-1.5 rounded-full hover:bg-rose-50  text-slate-600 hover:text-rose-600 " title="Delete"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                  <button data-qaction="read" data-qid="${e.id}" class="p-1.5 rounded-full hover:bg-slate-100  text-slate-600 " title="${e.unread ? 'Mark read' : 'Mark unread'}"><i data-lucide="${e.unread ? 'mail-open' : 'mail'}" class="w-3.5 h-3.5"></i></button>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+
+        // Category card clicks
+        container.querySelectorAll('.category-card').forEach(card => {
+          card.addEventListener('click', () => {
+            ui.tab = card.dataset.gotoTab;
+            ui.checkedIds.clear();
+            renderAll();
+          });
+        });
+
+        // Row clicks
+        container.querySelectorAll('.email-row').forEach(row => {
+          row.addEventListener('click', (ev) => {
+            if (ev.target.closest('.row-checkbox') || ev.target.closest('.row-star') || ev.target.closest('[data-qaction]')) return;
+            const em = getEmailById(row.dataset.id);
+            if (!em) return;
+            if (em.folder === 'drafts') openComposeWithDraft(em);
+            else openEmail(em.id);
+          });
+        });
+        container.querySelectorAll('.row-checkbox').forEach(cb => {
+          cb.addEventListener('change', (ev) => {
+            ev.stopPropagation();
+            if (cb.checked) ui.checkedIds.add(cb.dataset.check);
+            else ui.checkedIds.delete(cb.dataset.check);
+            renderToolbarAndBanners();
+            renderEmailList();
+            refreshIcons();
+          });
+        });
+        container.querySelectorAll('.row-star').forEach(btn => {
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const em = getEmailById(btn.dataset.star);
+            if (em) { em.starred = !em.starred; saveState(); renderAll(); }
+          });
+        });
+        container.querySelectorAll('[data-qaction]').forEach(btn => {
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const id = btn.dataset.qid;
+            const act = btn.dataset.qaction;
+            const em = getEmailById(id);
+            if (!em) return;
+            if (act === 'archive') moveEmails([id], 'archive', 'archived');
+            else if (act === 'delete') deleteEmails([id]);
+            else if (act === 'read') { em.unread = !em.unread; saveState(); renderAll(); }
+          });
+        });
+      }
+
+      function openEmail(id) {
+        const em = getEmailById(id);
+        if (!em) return;
+        ui.selectedEmailId = id;
+        em.unread = false;
+        ui.expandedMsgIds.clear();
+        const last = em.messages[em.messages.length - 1];
+        if (last) ui.expandedMsgIds.add(last.id);
+        hideReplyBox();
+        saveState();
+        renderAll();
+      }
+
+      function renderReadingPane() {
+        const em = ui.selectedEmailId ? getEmailById(ui.selectedEmailId) : null;
+        if (!em) return;
+
+        document.getElementById('thread-subject').textContent = em.subject || '(No subject)';
+        const lblC = document.getElementById('thread-labels');
+        lblC.innerHTML = em.labels.map(lid => {
+          const l = getLabelById(lid);
+          if (!l) return '';
+          const c = LABEL_COLORS[l.color] || LABEL_COLORS.slate;
+          return `<span class="inline-flex items-center gap-1 text-[11px] font-medium px-2.5 py-0.5 rounded-full ${c.pill}">${escapeHtml(l.name)}<button data-rm-lbl="${lid}" class="hover:opacity-70"><i data-lucide="x" class="w-2.5 h-2.5"></i></button></span>`;
+        }).join('');
+        lblC.querySelectorAll('[data-rm-lbl]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            em.labels = em.labels.filter(x => x !== btn.dataset.rmLbl);
+            saveState(); renderAll();
+          });
+        });
+
+        const sp = document.getElementById('thread-snooze-pill');
+        if (em.snoozedUntil) {
+          sp.innerHTML = `<i data-lucide="clock" class="w-3 h-3"></i> Snoozed until ${escapeHtml(em.snoozedUntil)}`;
+          sp.classList.remove('hidden');
+        } else sp.classList.add('hidden');
+
+        document.getElementById('read-move-inbox').classList.toggle('hidden', em.folder === 'inbox' || em.folder === 'sent' || em.folder === 'drafts');
+        document.getElementById('read-star').innerHTML = `<i data-lucide="star" class="w-4 h-4 ${em.starred ? 'fill-amber-400 text-amber-400' : 'text-slate-500 '}"></i>`;
+        document.getElementById('read-flag').innerHTML = `<i data-lucide="flag" class="w-4 h-4 ${em.flagged ? 'fill-rose-500 text-rose-500' : 'text-slate-500 '}"></i>`;
+
+        const msgC = document.getElementById('thread-messages');
+        msgC.innerHTML = em.messages.map((m, idx) => {
+          const isExp = ui.expandedMsgIds.has(m.id) || em.messages.length === 1;
+          const isLast = idx === em.messages.length - 1;
+          const isMe = session && m.fromEmail === session.email;
+          if (!isExp) {
+            return `
+              <div data-expand-msg="${m.id}" class="p-3.5 rounded-2xl bg-[#f0f4f9]/70  hover:bg-[#f0f4f9]  cursor-pointer flex items-center justify-between gap-3 transition-colors">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-8 h-8 rounded-full ${isMe ? 'bg-blue-600' : getAvatarColor(m.fromName)} text-white text-xs font-semibold flex items-center justify-center shrink-0">${getInitials(m.fromName)}</div>
+                  <div class="min-w-0">
+                    <span class="text-xs font-semibold">${escapeHtml(m.fromName)}</span>
+                    <p class="text-xs text-slate-500 truncate">${escapeHtml(stripHtml(m.body))}</p>
+                  </div>
+                </div>
+                <span class="text-[11px] text-slate-400 whitespace-nowrap">${escapeHtml(m.time)}</span>
+              </div>
+            `;
+          }
+          return `
+            <article class="rounded-2xl border border-slate-200/80  bg-white  overflow-hidden">
+              <div data-toggle-msg="${m.id}" class="p-4 flex items-start justify-between gap-3 ${em.messages.length > 1 ? 'cursor-pointer' : ''}">
+                <div class="flex items-start gap-3 min-w-0">
+                  <div class="w-10 h-10 rounded-full ${isMe ? 'bg-blue-600' : getAvatarColor(m.fromName)} text-white text-sm font-semibold flex items-center justify-center shrink-0">${getInitials(m.fromName)}</div>
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2 flex-wrap">
+                      <span class="text-sm font-semibold">${escapeHtml(m.fromName)}</span>
+                      <span class="text-xs text-slate-400 truncate">&lt;${escapeHtml(m.fromEmail)}&gt;</span>
+                    </div>
+                    <div class="text-xs text-slate-500  mt-0.5">to ${isMe ? escapeHtml(m.to) : 'me'}${isLast && em.cc ? ` · cc: ${escapeHtml(em.cc)}` : ''}</div>
+                  </div>
+                </div>
+                <span class="text-xs text-slate-400 whitespace-nowrap shrink-0">${escapeHtml(m.time)}</span>
+              </div>
+              <div class="px-4 sm:pl-[68px] pb-5 text-sm text-slate-700  leading-relaxed space-y-2.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5">
+                ${m.body}
+              </div>
+              ${isLast && em.attachments && em.attachments.length > 0 ? `
+                <div class="px-4 sm:pl-[68px] pb-4 pt-3 border-t border-slate-100 ">
+                  <div class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-2">${em.attachments.length} Attachment${em.attachments.length > 1 ? 's' : ''}</div>
+                  <div class="flex flex-wrap gap-2">
+                    ${em.attachments.map(att => `
+                      <button data-att-name="${escapeHtml(att.name)}" class="att-chip inline-flex items-center gap-2.5 px-3 py-2 rounded-2xl border border-slate-200  bg-slate-50  hover:bg-blue-50  transition-colors text-left">
+                        <div class="w-8 h-8 rounded-xl ${att.type === 'pdf' ? 'bg-rose-100 text-rose-600  ' : 'bg-emerald-100 text-emerald-600  '} flex items-center justify-center shrink-0">
+                          <i data-lucide="${att.type === 'pdf' ? 'file-text' : 'file-spreadsheet'}" class="w-4 h-4"></i>
+                        </div>
+                        <div class="min-w-0">
+                          <div class="text-xs font-medium truncate max-w-[160px]">${escapeHtml(att.name)}</div>
+                          <div class="text-[10px] text-slate-400">${escapeHtml(att.size)}</div>
+                        </div>
+                      </button>
+                    `).join('')}
+                  </div>
+                </div>
+              ` : ''}
+            </article>
+          `;
+        }).join('');
+
+        msgC.querySelectorAll('[data-expand-msg]').forEach(el => {
+          el.addEventListener('click', () => { ui.expandedMsgIds.add(el.dataset.expandMsg); renderReadingPane(); refreshIcons(); });
+        });
+        msgC.querySelectorAll('[data-toggle-msg]').forEach(el => {
+          el.addEventListener('click', () => {
+            if (em.messages.length <= 1) return;
+            const id = el.dataset.toggleMsg;
+            if (ui.expandedMsgIds.has(id)) ui.expandedMsgIds.delete(id);
+            else ui.expandedMsgIds.add(id);
+            renderReadingPane(); refreshIcons();
+          });
+        });
+        msgC.querySelectorAll('.att-chip').forEach(btn => {
+          btn.addEventListener('click', () => showToast(`Previewed: ${btn.dataset.attName} (demo file)`));
+        });
+      }
+
+      function renderAll() {
+        if (!state) return;
+        renderSidebar();
+        renderToolbarAndBanners();
+        renderEmailList();
+        renderReadingPane();
+        updatePaneVisibility();
+        renderUtilityDrawer();
+        refreshIcons();
+      }
+
+      function moveEmails(ids, targetFolder, toastLabel) {
+        const snap = ids.map(id => {
+          const em = getEmailById(id);
+          return em ? { id, prevFolder: em.folder, prevSnooze: em.snoozedUntil } : null;
+        }).filter(Boolean);
+        ids.forEach(id => {
+          const em = getEmailById(id);
+          if (em) { em.folder = targetFolder; if (targetFolder !== 'snoozed') em.snoozedUntil = null; }
+        });
+        ui.checkedIds.clear();
+        if (ids.includes(ui.selectedEmailId)) ui.selectedEmailId = null;
+        saveState(); renderAll();
+        showToast(`${ids.length > 1 ? ids.length + ' conversations ' : 'Conversation '}${toastLabel}`, 'Undo', () => {
+          snap.forEach(s => { const em = getEmailById(s.id); if (em) { em.folder = s.prevFolder; em.snoozedUntil = s.prevSnooze; } });
+          saveState(); renderAll();
+        });
+      }
+
+      function deleteEmails(ids) {
+        const allTrash = ids.every(id => { const em = getEmailById(id); return em && em.folder === 'trash'; });
+        if (allTrash) {
+          state.emails = state.emails.filter(e => !ids.includes(e.id));
+          ui.checkedIds.clear();
+          if (ids.includes(ui.selectedEmailId)) ui.selectedEmailId = null;
+          saveState(); renderAll();
+          showToast(`Permanently deleted ${ids.length} item${ids.length > 1 ? 's' : ''}`);
+        } else moveEmails(ids, 'trash', 'moved to Trash');
+      }
+
+      function renderLabelMenu(menuId, targetIds) {
+        const menu = document.getElementById(menuId);
+        menu.innerHTML = `<div class="px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Apply label</div>` +
+          state.labels.map(l => {
+            const c = LABEL_COLORS[l.color] || LABEL_COLORS.slate;
+            const has = targetIds.length > 0 && targetIds.every(id => { const em = getEmailById(id); return em && em.labels.includes(l.id); });
+            return `
+              <button data-apply-lbl="${l.id}" class="w-full text-left px-3.5 py-2 text-xs hover:bg-slate-100  flex items-center justify-between">
+                <span class="flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full ${c.dot}"></span><span>${escapeHtml(l.name)}</span></span>
+                ${has ? '<i data-lucide="check" class="w-3.5 h-3.5 text-blue-600"></i>' : ''}
+              </button>
+            `;
+          }).join('');
+        refreshIcons();
+        menu.querySelectorAll('[data-apply-lbl]').forEach(btn => {
+          btn.addEventListener('click', (ev) => {
+            ev.stopPropagation();
+            const lid = btn.dataset.applyLbl;
+            const allHave = targetIds.every(id => { const em = getEmailById(id); return em && em.labels.includes(lid); });
+            targetIds.forEach(id => {
+              const em = getEmailById(id);
+              if (!em) return;
+              if (allHave) em.labels = em.labels.filter(x => x !== lid);
+              else if (!em.labels.includes(lid)) em.labels.push(lid);
+            });
+            menu.classList.add('hidden');
+            saveState(); renderAll();
+          });
+        });
+      }
+
+      function renderUtilityDrawer() {
+        const drawer = document.getElementById('utility-drawer');
+        const body = document.getElementById('utility-drawer-body');
+        const title = document.getElementById('utility-drawer-title');
+        const icon = document.getElementById('utility-drawer-icon');
+
+        document.querySelectorAll('.utility-rail-btn').forEach(btn => {
+          const active = btn.dataset.utility === ui.utilityOpen;
+          btn.classList.toggle('bg-[#c2e7ff]', active);
+          btn.classList.toggle('', active);
+          btn.classList.toggle('text-[#001d35]', active);
+        });
+
+        if (!ui.utilityOpen || !state) { drawer.classList.add('hidden'); return; }
+        drawer.classList.remove('hidden');
+
+        if (ui.utilityOpen === 'calendar') {
+          title.textContent = 'Calendar';
+          icon.setAttribute('data-lucide', 'calendar');
+          body.innerHTML = `
+            <div class="text-xs text-slate-400 mb-3">Upcoming events</div>
+            <div class="space-y-2 mb-4">
+              ${state.calendarEvents.map(ev => `
+                <div class="p-3 rounded-2xl bg-[#f0f4f9]  flex items-start gap-2.5 group">
+                  <span class="w-2 h-2 rounded-full ${(LABEL_COLORS[ev.color] || LABEL_COLORS.blue).dot} mt-1.5 shrink-0"></span>
+                  <div class="flex-1 min-w-0">
+                    <div class="text-xs font-semibold truncate">${escapeHtml(ev.title)}</div>
+                    <div class="text-[11px] text-slate-500">${escapeHtml(ev.time)}</div>
+                  </div>
+                  <button data-del-ev="${ev.id}" class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-500"><i data-lucide="x" class="w-3 h-3"></i></button>
+                </div>
+              `).join('')}
+            </div>
+            <div class="border-t border-slate-100  pt-3 space-y-2">
+              <div class="text-xs font-semibold">Add quick event</div>
+              <input id="util-ev-title" type="text" placeholder="Event title" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200  bg-slate-50  focus:outline-none" />
+              <input id="util-ev-time" type="text" placeholder="Tomorrow · 11:00 AM" class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200  bg-slate-50  focus:outline-none" />
+              <button id="util-ev-add" class="w-full py-2 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">Add event</button>
+            </div>
+          `;
+          body.querySelectorAll('[data-del-ev]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              state.calendarEvents = state.calendarEvents.filter(x => x.id !== btn.dataset.delEv);
+              saveState(); renderUtilityDrawer(); refreshIcons();
+            });
+          });
+          document.getElementById('util-ev-add').addEventListener('click', () => {
+            const t = document.getElementById('util-ev-title').value.trim();
+            const tm = document.getElementById('util-ev-time').value.trim() || 'Later today';
+            if (!t) return;
+            state.calendarEvents.push({ id: 'ev-' + Date.now(), title: t, time: tm, color: 'blue' });
+            saveState(); renderUtilityDrawer(); refreshIcons();
+          });
+        } else if (ui.utilityOpen === 'tasks') {
+          title.textContent = 'Tasks';
+          icon.setAttribute('data-lucide', 'check-square');
+          body.innerHTML = `
+            <div class="flex gap-1.5 mb-3">
+              <input id="util-task-input" type="text" placeholder="New task..." class="flex-1 px-3 py-2 text-xs rounded-xl border border-slate-200  bg-slate-50  focus:outline-none" />
+              <button id="util-task-add" class="px-3.5 py-2 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Add</button>
+            </div>
+            <div class="space-y-1.5">
+              ${state.tasks.map(t => `
+                <div class="p-2.5 rounded-2xl bg-[#f0f4f9]  flex items-center gap-2 group">
+                  <input type="checkbox" data-toggle-task="${t.id}" ${t.done ? 'checked' : ''} class="w-4 h-4 rounded border-slate-300 text-emerald-600 cursor-pointer" />
+                  <span class="flex-1 text-xs ${t.done ? 'line-through text-slate-400' : ''}">${escapeHtml(t.text)}</span>
+                  <button data-del-task="${t.id}" class="opacity-0 group-hover:opacity-100 text-slate-400 hover:text-rose-500"><i data-lucide="x" class="w-3 h-3"></i></button>
+                </div>
+              `).join('')}
+            </div>
+          `;
+          const add = () => {
+            const v = document.getElementById('util-task-input').value.trim();
+            if (!v) return;
+            state.tasks.unshift({ id: 't-' + Date.now(), text: v, done: false });
+            saveState(); renderUtilityDrawer(); refreshIcons();
+          };
+          document.getElementById('util-task-add').addEventListener('click', add);
+          document.getElementById('util-task-input').addEventListener('keydown', e => { if (e.key === 'Enter') add(); });
+          body.querySelectorAll('[data-toggle-task]').forEach(cb => {
+            cb.addEventListener('change', () => {
+              const t = state.tasks.find(x => x.id === cb.dataset.toggleTask);
+              if (t) { t.done = cb.checked; saveState(); renderUtilityDrawer(); refreshIcons(); }
+            });
+          });
+          body.querySelectorAll('[data-del-task]').forEach(btn => {
+            btn.addEventListener('click', () => {
+              state.tasks = state.tasks.filter(x => x.id !== btn.dataset.delTask);
+              saveState(); renderUtilityDrawer(); refreshIcons();
+            });
+          });
+        } else {
+          title.textContent = 'Quick Notes';
+          icon.setAttribute('data-lucide', 'sticky-note');
+          body.innerHTML = `<textarea id="util-notes-area" class="w-full h-80 p-3.5 text-xs leading-relaxed rounded-2xl border border-slate-200  bg-amber-50/50  focus:outline-none resize-none select-text">${escapeHtml(state.notes || '')}</textarea>`;
+          document.getElementById('util-notes-area').addEventListener('input', e => { state.notes = e.target.value; saveState(); });
+        }
+      }
+
+      // Reply / Compose
+      function openReplyBox(mode) {
+        const em = getEmailById(ui.selectedEmailId);
+        if (!em) return;
+        ui.replyMode = mode;
+        document.getElementById('reply-buttons').classList.add('hidden');
+        document.getElementById('reply-box').classList.remove('hidden');
+        const fwd = document.getElementById('reply-to-field');
+        const ed = document.getElementById('reply-editor');
+        if (mode === 'forward') {
+          document.getElementById('reply-mode-label').textContent = `Forwarding: ${em.subject}`;
+          fwd.classList.remove('hidden');
+          const last = em.messages[em.messages.length - 1];
+          ed.innerHTML = `<br><div style="border-left:2px solid #cbd5e1;padding-left:10px;color:#64748b;font-size:12px;">Forwarded from ${escapeHtml(last.fromName)}:<br>${last.body}</div>`;
+          document.getElementById('reply-forward-to').focus();
+        } else {
+          fwd.classList.add('hidden');
+          document.getElementById('reply-mode-label').textContent = mode === 'replyAll' ? `Reply All to ${em.senderName}` : `Reply to ${em.senderName}`;
+          ed.innerHTML = '';
+          ed.focus();
+        }
+        document.getElementById('thread-scroll').scrollTop = document.getElementById('thread-scroll').scrollHeight;
+      }
+
+      function hideReplyBox() {
+        document.getElementById('reply-box').classList.add('hidden');
+        document.getElementById('reply-buttons').classList.remove('hidden');
+      }
+
+      function openCompose() {
+        ui.composeDraftId = null;
+        ui.composeAttachments = [];
+        ui.composeMinimized = false;
+        document.getElementById('compose-window-title').textContent = 'New Message';
+        document.getElementById('compose-to').value = '';
+        document.getElementById('compose-cc').value = '';
+        document.getElementById('compose-bcc').value = '';
+        document.getElementById('compose-subject').value = '';
+        document.getElementById('compose-editor').innerHTML = '';
+        document.getElementById('compose-cc-row').classList.add('hidden');
+        document.getElementById('compose-bcc-row').classList.add('hidden');
+        document.getElementById('compose-body').classList.remove('hidden');
+        renderComposeAttachments();
+        document.getElementById('compose-modal').classList.remove('hidden');
+        document.getElementById('compose-to').focus();
+      }
+
+      function openComposeWithDraft(draft) {
+        openCompose();
+        ui.composeDraftId = draft.id;
+        document.getElementById('compose-window-title').textContent = 'Edit Draft';
+        document.getElementById('compose-to').value = draft.to || '';
+        document.getElementById('compose-cc').value = draft.cc || '';
+        document.getElementById('compose-subject').value = draft.subject || '';
+        document.getElementById('compose-editor').innerHTML = draft.messages[0] ? draft.messages[0].body : '';
+        ui.composeAttachments = draft.attachments ? [...draft.attachments] : [];
+        renderComposeAttachments();
+      }
+
+      function renderComposeAttachments() {
+        const c = document.getElementById('compose-attachments');
+        if (!ui.composeAttachments.length) { c.classList.add('hidden'); c.innerHTML = ''; return; }
+        c.classList.remove('hidden');
+        c.innerHTML = ui.composeAttachments.map((a, i) => `
+          <span class="inline-flex items-center gap-1.5 text-[11px] bg-slate-100  px-2.5 py-1 rounded-full">
+            <i data-lucide="paperclip" class="w-3 h-3 text-slate-400"></i>
+            <span class="max-w-[140px] truncate">${escapeHtml(a.name)}</span>
+            <button data-rm-att="${i}" class="hover:text-rose-500"><i data-lucide="x" class="w-3 h-3"></i></button>
+          </span>
+        `).join('');
+        c.querySelectorAll('[data-rm-att]').forEach(btn => {
+          btn.addEventListener('click', () => { ui.composeAttachments.splice(Number(btn.dataset.rmAtt), 1); renderComposeAttachments(); refreshIcons(); });
+        });
+        refreshIcons();
+      }
+
+      function saveComposeAsDraft() {
+        if (!session || !state) return false;
+        const to = document.getElementById('compose-to').value.trim();
+        const cc = document.getElementById('compose-cc').value.trim();
+        const subject = document.getElementById('compose-subject').value.trim();
+        const body = document.getElementById('compose-editor').innerHTML.trim();
+        if (!to && !subject && !stripHtml(body)) return false;
+        const draftObj = {
+          id: ui.composeDraftId || 'em-' + Date.now(),
+          folder: 'drafts', category: 'primary',
+          senderName: session.name, senderEmail: session.email,
+          to, cc, subject: subject || '(No subject)', time: 'Draft',
+          unread: false, starred: false, flagged: false, labels: [], snoozedUntil: null,
+          attachments: [...ui.composeAttachments],
+          messages: [{ id: 'm-' + Date.now(), fromName: session.name, fromEmail: session.email, to: to || '(No recipient)', time: 'Just now', body }]
+        };
+        if (ui.composeDraftId) {
+          const idx = state.emails.findIndex(e => e.id === ui.composeDraftId);
+          if (idx >= 0) state.emails[idx] = draftObj; else state.emails.unshift(draftObj);
+        } else state.emails.unshift(draftObj);
+        saveState(); renderAll(); showToast('Saved to Drafts'); return true;
+      }
+
+      function closeCompose(saveDraft = false) {
+        if (saveDraft) saveComposeAsDraft();
+        const m = document.getElementById('compose-modal');
+        m.classList.add('hidden');
+        m.classList.remove('sm:inset-6', 'sm:w-auto', 'sm:max-w-none', 'sm:rounded-3xl');
+        ui.composeExpanded = false;
+      }
+
+      // ---------- BIND ALL EVENTS ----------
+      function bindEvents() {
+        // Auth events
+        document.getElementById('auth-tab-signin').addEventListener('click', () => setAuthMode('signin'));
+        document.getElementById('auth-tab-signup').addEventListener('click', () => setAuthMode('signup'));
+        document.getElementById('btn-toggle-pw').addEventListener('click', () => {
+          const inp = document.getElementById('auth-password');
+          inp.type = inp.type === 'password' ? 'text' : 'password';
+        });
+        document.getElementById('auth-form').addEventListener('submit', (e) => {
+          e.preventDefault();
+          const err = document.getElementById('auth-error');
+          const email = document.getElementById('auth-email').value.trim();
+          const emailKey = email.toLowerCase();
+          const pw = document.getElementById('auth-password').value;
+          const remember = document.getElementById('auth-remember').checked;
+          const rawName = document.getElementById('auth-name').value.trim();
+
+          if (!email || !email.includes('@') || !email.split('@')[1].includes('.')) {
+            err.textContent = 'Please enter a valid email address.';
+            err.classList.remove('hidden'); return;
+          }
+          if (pw.length < 4) {
+            err.textContent = 'Password must be at least 4 characters.';
+            err.classList.remove('hidden'); return;
+          }
+
+          const accounts = loadAccounts();
+
+          if (ui.authMode === 'signup') {
+            if (!rawName) {
+              err.textContent = 'Please enter your full name to create an account.';
+              err.classList.remove('hidden'); return;
+            }
+            if (emailKey === 'guest@mailflow.app' || accounts[emailKey]) {
+              err.textContent = `An account with "${email}" already exists. You cannot create a duplicate account—please sign in instead.`;
+              err.classList.remove('hidden'); return;
+            }
+            ui.pendingSignup = { name: rawName, email, emailKey, password: pw, remember };
+            err.classList.add('hidden');
+            document.getElementById('auth-form').classList.add('hidden');
+            document.getElementById('btn-guest-signin').classList.add('hidden');
+            document.getElementById('auth-or-divider').classList.add('hidden');
+            document.getElementById('auth-tab-signin').parentElement.classList.add('hidden');
+            document.getElementById('code-step-email').textContent = email;
+            document.getElementById('save-code-input').value = '';
+            document.getElementById('save-code-confirm').value = '';
+            document.getElementById('code-step-error').classList.add('hidden');
+            document.getElementById('auth-code-step').classList.remove('hidden');
+            document.getElementById('save-code-input').focus();
+            refreshIcons();
+            return;
+          }
+
+          // Sign in mode
+          const existing = accounts[emailKey];
+          if (!existing) {
+            err.textContent = `No account found for "${email}". Switch to Create account to sign up.`;
+            err.classList.remove('hidden'); return;
+          }
+          if (existing.password !== pw) {
+            err.textContent = 'Incorrect password for this account. Please try again.';
+            err.classList.remove('hidden'); return;
+          }
+
+          err.classList.add('hidden');
+          enterApp({ name: existing.name, email: existing.email }, remember);
+          showToast(`Signed in as ${existing.name}`);
+        });
+
+        // Save code step handlers
+        document.getElementById('btn-gen-code').addEventListener('click', () => {
+          const code = String(Math.floor(100000 + Math.random() * 900000));
+          document.getElementById('save-code-input').value = code;
+          document.getElementById('save-code-confirm').value = code;
+          document.getElementById('code-step-error').classList.add('hidden');
+          showToast('Generated code: ' + code + ' — write it down!');
+        });
+        document.getElementById('btn-code-back').addEventListener('click', () => {
+          ui.pendingSignup = null;
+          setAuthMode('signup');
+        });
+        document.getElementById('btn-code-finish').addEventListener('click', () => {
+          const err = document.getElementById('code-step-error');
+          const c1 = document.getElementById('save-code-input').value.trim();
+          const c2 = document.getElementById('save-code-confirm').value.trim();
+          if (!/^\d{4,8}$/.test(c1)) {
+            err.textContent = 'Please enter a 4 to 8 digit number code.';
+            err.classList.remove('hidden'); return;
+          }
+          if (c1 !== c2) {
+            err.textContent = 'The two codes do not match. Please check and try again.';
+            err.classList.remove('hidden'); return;
+          }
+          if (!ui.pendingSignup) { setAuthMode('signup'); return; }
+          const accounts = loadAccounts();
+          const p = ui.pendingSignup;
+          if (accounts[p.emailKey]) {
+            err.textContent = 'This email was just registered. Please sign in instead.';
+            err.classList.remove('hidden'); return;
+          }
+          accounts[p.emailKey] = {
+            name: p.name, email: p.email, password: p.password,
+            recoveryCode: c1, createdAt: Date.now()
+          };
+          saveAccounts(accounts);
+          ui.pendingSignup = null;
+          err.classList.add('hidden');
+          document.getElementById('auth-code-step').classList.add('hidden');
+          document.getElementById('auth-form').classList.remove('hidden');
+          document.getElementById('btn-guest-signin').classList.remove('hidden');
+        document.getElementById('auth-or-divider').classList.remove('hidden');
+          document.getElementById('auth-tab-signin').parentElement.classList.remove('hidden');
+          enterApp({ name: p.name, email: p.email }, p.remember);
+          showToast(`Account saved with code ${c1}! Welcome, ${p.name}`);
+        });
+
+        // Forgot password / Recovery handlers
+        document.getElementById('btn-open-recovery').addEventListener('click', () => {
+          document.getElementById('auth-form').classList.add('hidden');
+          document.getElementById('btn-guest-signin').classList.add('hidden');
+            document.getElementById('auth-or-divider').classList.add('hidden');
+          document.getElementById('auth-tab-signin').parentElement.classList.add('hidden');
+          document.getElementById('auth-error').classList.add('hidden');
+          document.getElementById('recover-error').classList.add('hidden');
+          document.getElementById('recover-email').value = document.getElementById('auth-email').value.trim();
+          document.getElementById('recover-code').value = '';
+          document.getElementById('recover-new-pw').value = '';
+          document.getElementById('auth-recover-step').classList.remove('hidden');
+          refreshIcons();
+        });
+        document.getElementById('btn-recover-back').addEventListener('click', () => {
+          setAuthMode('signin');
+        });
+        document.getElementById('btn-recover-submit').addEventListener('click', () => {
+          const err = document.getElementById('recover-error');
+          const email = document.getElementById('recover-email').value.trim();
+          const code = document.getElementById('recover-code').value.trim();
+          const newPw = document.getElementById('recover-new-pw').value;
+          const accounts = loadAccounts();
+          const existing = accounts[email.toLowerCase()];
+          if (!existing) {
+            err.textContent = 'No account found with that email.';
+            err.classList.remove('hidden'); return;
+          }
+          if (!existing.recoveryCode || existing.recoveryCode !== code) {
+            err.textContent = 'Incorrect save code for this account.';
+            err.classList.remove('hidden'); return;
+          }
+          if (newPw.length < 4) {
+            err.textContent = 'New password must be at least 4 characters.';
+            err.classList.remove('hidden'); return;
+          }
+          existing.password = newPw;
+          saveAccounts(accounts);
+          err.classList.add('hidden');
+          document.getElementById('auth-recover-step').classList.add('hidden');
+          document.getElementById('auth-form').classList.remove('hidden');
+          document.getElementById('btn-guest-signin').classList.remove('hidden');
+        document.getElementById('auth-or-divider').classList.remove('hidden');
+          document.getElementById('auth-tab-signin').parentElement.classList.remove('hidden');
+          enterApp({ name: existing.name, email: existing.email }, true);
+          showToast('Password reset! Signed back in.');
+        });
+
+        document.getElementById('btn-guest-signin').addEventListener('click', () => {
+          enterApp({ name: 'Guest User', email: 'guest@mailflow.app' }, false);
+          showToast('Welcome to the demo inbox!');
+        });
+
+        // Drawer & Rail
+        document.getElementById('btn-rail-menu').addEventListener('click', openDrawer);
+        document.getElementById('btn-mobile-menu').addEventListener('click', openDrawer);
+        document.getElementById('btn-close-drawer').addEventListener('click', closeDrawer);
+        document.getElementById('sidebar-backdrop').addEventListener('click', closeDrawer);
+        document.getElementById('drawer-compose-btn').addEventListener('click', () => { closeDrawer(); openCompose(); });
+
+        document.getElementById('rail-btn-mail').addEventListener('click', () => { ui.mode = 'mail'; updatePaneVisibility(); refreshIcons(); });
+        document.getElementById('rail-btn-meet').addEventListener('click', () => { ui.mode = 'meet'; updatePaneVisibility(); refreshIcons(); });
+
+        // Meet tools
+        document.getElementById('btn-new-meeting').addEventListener('click', () => {
+          const code = Math.random().toString(36).slice(2, 5) + '-' + Math.random().toString(36).slice(2, 6) + '-' + Math.random().toString(36).slice(2, 5);
+          document.getElementById('generated-meet-link').textContent = `https://mailflow.app/meet/${code}`;
+          document.getElementById('generated-meet-card').classList.remove('hidden');
+          showToast('Meeting link created');
+        });
+        document.getElementById('btn-copy-meet-link').addEventListener('click', () => {
+          const txt = document.getElementById('generated-meet-link').textContent;
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(txt).catch(() => {});
+          }
+          showToast('Meeting link copied');
+        });
+        document.getElementById('btn-join-meeting').addEventListener('click', () => {
+          const code = document.getElementById('meet-code-input').value.trim();
+          if (!code) { showToast('Enter a meeting code first'); return; }
+          showToast(`Demo preview: joined room "${code}"`);
+        });
+
+        // Search & Filters
+        const searchIn = document.getElementById('search-input');
+        const clrBtn = document.getElementById('btn-clear-search');
+        searchIn.addEventListener('input', () => { ui.search = searchIn.value; clrBtn.classList.toggle('hidden', !ui.search); renderAll(); });
+        clrBtn.addEventListener('click', () => { ui.search = ''; searchIn.value = ''; clrBtn.classList.add('hidden'); renderAll(); });
+
+        document.getElementById('btn-search-filters').addEventListener('click', e => {
+          e.stopPropagation();
+          document.getElementById('ai-summary-popover').classList.add('hidden');
+          document.getElementById('account-menu').classList.add('hidden');
+          document.getElementById('search-filter-menu').classList.toggle('hidden');
+        });
+        document.querySelectorAll('.quick-filter-btn').forEach(btn => {
+          btn.addEventListener('click', e => {
+            e.stopPropagation();
+            const f = btn.dataset.filter;
+            if (f === 'unread') ui.filterUnread = !ui.filterUnread;
+            if (f === 'starred') ui.filterStarred = !ui.filterStarred;
+            if (f === 'flagged') ui.filterFlagged = !ui.filterFlagged;
+            if (f === 'attachment') ui.filterAttachment = !ui.filterAttachment;
+            btn.classList.toggle('bg-blue-100');
+            btn.classList.toggle('border-blue-400');
+            renderAll();
+          });
+        });
+        const resetFilters = () => {
+          ui.filterUnread = ui.filterStarred = ui.filterFlagged = ui.filterAttachment = false;
+          ui.search = ''; searchIn.value = ''; clrBtn.classList.add('hidden');
+          document.querySelectorAll('.quick-filter-btn').forEach(b => b.classList.remove('bg-blue-100', 'border-blue-400'));
+          document.getElementById('search-filter-menu').classList.add('hidden');
+          renderAll();
+        };
+        document.getElementById('btn-reset-filters').addEventListener('click', resetFilters);
+        document.getElementById('btn-clear-active-filters').addEventListener('click', resetFilters);
+        document.getElementById('btn-toggle-unread-filter').addEventListener('click', () => { ui.filterUnread = !ui.filterUnread; renderAll(); });
+        document.getElementById('btn-back-category').addEventListener('click', () => { ui.tab = 'primary'; ui.checkedIds.clear(); renderAll(); });
+
+        // Smart Inbox Digest (Sparkle button)
+        document.getElementById('btn-ai-summary').addEventListener('click', e => {
+          e.stopPropagation();
+          document.getElementById('search-filter-menu').classList.add('hidden');
+          document.getElementById('account-menu').classList.add('hidden');
+          const pop = document.getElementById('ai-summary-popover');
+          pop.classList.toggle('hidden');
+          if (!pop.classList.contains('hidden')) {
+            const unread = state.emails.filter(x => x.folder === 'inbox' && x.unread);
+            const flagged = state.emails.filter(x => x.flagged && x.folder !== 'trash');
+            const drafts = state.emails.filter(x => x.folder === 'drafts');
+            document.getElementById('ai-summary-body').innerHTML = `
+              <p>You have <b>${unread.length} unread</b> email${unread.length === 1 ? '' : 's'} in Inbox, <b>${flagged.length} flagged</b> for follow-up, and <b>${drafts.length} draft${drafts.length === 1 ? '' : 's'}</b> waiting.</p>
+              ${unread.length ? `<div class="pt-2 border-t border-slate-100  space-y-1.5">
+                <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Top unread</div>
+                ${unread.slice(0, 3).map(u => `<div class="truncate">• <b>${escapeHtml(u.senderName)}:</b> ${escapeHtml(u.subject)}</div>`).join('')}
+              </div>` : '<p class="text-emerald-600  font-medium">All caught up!</p>'}
+            `;
+          }
+        });
+        document.getElementById('btn-close-ai').addEventListener('click', () => document.getElementById('ai-summary-popover').classList.add('hidden'));
+
+        // Account menu
+        document.getElementById('btn-account-menu').addEventListener('click', e => {
+          e.stopPropagation();
+          document.getElementById('search-filter-menu').classList.add('hidden');
+          document.getElementById('ai-summary-popover').classList.add('hidden');
+          document.getElementById('account-menu').classList.toggle('hidden');
+        });
+        document.getElementById('menu-toggle-layout').addEventListener('click', e => {
+          e.stopPropagation();
+          state.settings.layout = state.settings.layout === 'split' ? 'list' : 'split';
+          saveState(); applyPreferences(); refreshIcons();
+        });
+        document.getElementById('menu-toggle-density').addEventListener('click', e => {
+          e.stopPropagation();
+          state.settings.compact = !state.settings.compact;
+          saveState(); applyPreferences(); refreshIcons();
+        });
+        const updateDeliveryGroupVisibility = () => {
+          const mode = document.getElementById('delivery-mode-select').value;
+          document.getElementById('delivery-endpoint-group').classList.toggle('hidden', mode === 'local');
+        };
+        document.getElementById('delivery-mode-select').addEventListener('change', updateDeliveryGroupVisibility);
+
+        document.getElementById('menu-open-delivery').addEventListener('click', () => {
+          document.getElementById('account-menu').classList.add('hidden');
+          document.getElementById('delivery-mode-select').value = state.settings.deliveryMode || 'local';
+          document.getElementById('delivery-url-input').value = state.settings.deliveryUrl || '';
+          document.getElementById('delivery-test-status').textContent = '';
+          updateDeliveryGroupVisibility();
+          document.getElementById('delivery-modal').classList.remove('hidden');
+          refreshIcons();
+        });
+        document.getElementById('btn-close-delivery').addEventListener('click', () => document.getElementById('delivery-modal').classList.add('hidden'));
+        document.getElementById('btn-cancel-delivery').addEventListener('click', () => document.getElementById('delivery-modal').classList.add('hidden'));
+        document.getElementById('btn-save-delivery').addEventListener('click', () => {
+          const mode = document.getElementById('delivery-mode-select').value;
+          const url = document.getElementById('delivery-url-input').value.trim().replace(/\/+$/, '');
+          if (mode !== 'local' && !url.startsWith('https://')) {
+            document.getElementById('delivery-test-status').textContent = 'Enter a valid https:// server URL';
+            document.getElementById('delivery-test-status').className = 'text-[11px] font-medium text-rose-600 truncate';
+            return;
+          }
+          state.settings.deliveryMode = mode;
+          state.settings.deliveryUrl = url;
+          saveState();
+          applyPreferences();
+          document.getElementById('delivery-modal').classList.add('hidden');
+          showToast(mode === 'local' ? 'Switched to local browser delivery' : `Delivery set to ${mode.toUpperCase()} backend`);
+        });
+        document.getElementById('btn-test-delivery').addEventListener('click', async () => {
+          const url = document.getElementById('delivery-url-input').value.trim().replace(/\/+$/, '');
+          const st = document.getElementById('delivery-test-status');
+          if (!url.startsWith('https://')) {
+            st.textContent = 'Use an https:// URL';
+            st.className = 'text-[11px] font-medium text-rose-600 truncate';
+            return;
+          }
+          st.textContent = 'Checking...';
+          st.className = 'text-[11px] font-medium text-slate-500 truncate';
+          try {
+            const res = await fetch(url + '/api/health');
+            const data = await res.json();
+            if (res.ok && data.ok) {
+              st.textContent = `Connected (${data.provider})`;
+              st.className = 'text-[11px] font-semibold text-emerald-600 truncate';
+            } else {
+              st.textContent = 'Server responded with error';
+              st.className = 'text-[11px] font-medium text-rose-600 truncate';
+            }
+          } catch (err) {
+            st.textContent = 'Could not reach server';
+            st.className = 'text-[11px] font-medium text-rose-600 truncate';
+          }
+        });
+
+        document.getElementById('menu-open-shortcuts').addEventListener('click', () => {
+          document.getElementById('account-menu').classList.add('hidden');
+          document.getElementById('shortcuts-modal').classList.remove('hidden');
+          refreshIcons();
+        });
+        document.getElementById('btn-close-shortcuts').addEventListener('click', () => document.getElementById('shortcuts-modal').classList.add('hidden'));
+        document.getElementById('menu-reset-data').addEventListener('click', () => {
+          state = defaultSeedData(session);
+          ui.folder = 'inbox'; ui.tab = 'primary'; ui.selectedEmailId = null; ui.checkedIds.clear();
+          saveState(); document.getElementById('account-menu').classList.add('hidden');
+          applyPreferences(); renderAll(); showToast('Sample emails reset');
+        });
+        document.getElementById('menu-sign-out').addEventListener('click', () => {
+          document.getElementById('account-menu').classList.add('hidden');
+          saveSession(null, false);
+          session = null; state = null;
+          document.getElementById('auth-password').value = '';
+          showAuthScreen();
+          showToast('Signed out');
+        });
+
+        // Bulk & Toolbar
+        document.getElementById('checkbox-select-all').addEventListener('change', e => {
+          const list = getFilteredEmails();
+          if (e.target.checked) list.forEach(x => ui.checkedIds.add(x.id));
+          else ui.checkedIds.clear();
+          renderToolbarAndBanners(); renderEmailList(); refreshIcons();
+        });
+        document.getElementById('btn-refresh').addEventListener('click', e => {
+          const svg = e.currentTarget.querySelector('svg');
+          if (svg) { svg.classList.add('animate-spin'); setTimeout(() => svg.classList.remove('animate-spin'), 450); }
+          renderAll(); showToast('Inbox is up to date');
+        });
+        document.getElementById('btn-empty-folder').addEventListener('click', () => {
+          state.emails = state.emails.filter(e => e.folder !== ui.folder);
+          ui.selectedEmailId = null; ui.checkedIds.clear();
+          saveState(); renderAll(); showToast(`Emptied ${ui.folder}`);
+        });
+        document.getElementById('bulk-archive').addEventListener('click', () => moveEmails([...ui.checkedIds], 'archive', 'archived'));
+        document.getElementById('bulk-spam').addEventListener('click', () => moveEmails([...ui.checkedIds], 'spam', 'marked as spam'));
+        document.getElementById('bulk-delete').addEventListener('click', () => deleteEmails([...ui.checkedIds]));
+        document.getElementById('bulk-read').addEventListener('click', () => {
+          ui.checkedIds.forEach(id => { const em = getEmailById(id); if (em) em.unread = false; });
+          ui.checkedIds.clear(); saveState(); renderAll();
+        });
+        document.getElementById('bulk-unread').addEventListener('click', () => {
+          ui.checkedIds.forEach(id => { const em = getEmailById(id); if (em) em.unread = true; });
+          ui.checkedIds.clear(); saveState(); renderAll();
+        });
+        document.getElementById('bulk-label-btn').addEventListener('click', e => {
+          e.stopPropagation();
+          const m = document.getElementById('bulk-label-menu');
+          m.classList.toggle('hidden');
+          if (!m.classList.contains('hidden')) renderLabelMenu('bulk-label-menu', [...ui.checkedIds]);
+        });
+
+        // Reading pane toolbar
+        document.getElementById('btn-back-to-list').addEventListener('click', () => { ui.selectedEmailId = null; updatePaneVisibility(); renderEmailList(); refreshIcons(); });
+        document.getElementById('read-archive').addEventListener('click', () => { if (ui.selectedEmailId) moveEmails([ui.selectedEmailId], 'archive', 'archived'); });
+        document.getElementById('read-spam').addEventListener('click', () => { if (ui.selectedEmailId) moveEmails([ui.selectedEmailId], 'spam', 'marked as spam'); });
+        document.getElementById('read-delete').addEventListener('click', () => { if (ui.selectedEmailId) deleteEmails([ui.selectedEmailId]); });
+        document.getElementById('read-unread').addEventListener('click', () => {
+          const em = getEmailById(ui.selectedEmailId);
+          if (em) { em.unread = true; if (!isDesktopSplit()) ui.selectedEmailId = null; saveState(); renderAll(); showToast('Marked unread'); }
+        });
+        document.getElementById('read-move-inbox').addEventListener('click', () => { if (ui.selectedEmailId) moveEmails([ui.selectedEmailId], 'inbox', 'moved to Inbox'); });
+        document.getElementById('read-star').addEventListener('click', () => { const em = getEmailById(ui.selectedEmailId); if (em) { em.starred = !em.starred; saveState(); renderAll(); } });
+        document.getElementById('read-flag').addEventListener('click', () => { const em = getEmailById(ui.selectedEmailId); if (em) { em.flagged = !em.flagged; saveState(); renderAll(); } });
+        document.getElementById('read-print').addEventListener('click', () => window.print());
+        document.getElementById('read-snooze').addEventListener('click', e => { e.stopPropagation(); document.getElementById('read-snooze-menu').classList.toggle('hidden'); });
+        document.querySelectorAll('.snooze-opt').forEach(opt => {
+          opt.addEventListener('click', () => {
+            const em = getEmailById(ui.selectedEmailId); if (!em) return;
+            em.folder = 'snoozed'; em.snoozedUntil = opt.dataset.snooze;
+            document.getElementById('read-snooze-menu').classList.add('hidden');
+            ui.selectedEmailId = null; saveState(); renderAll(); showToast(`Snoozed until ${em.snoozedUntil}`);
+          });
+        });
+        document.getElementById('read-label-btn').addEventListener('click', e => {
+          e.stopPropagation();
+          const m = document.getElementById('read-label-menu');
+          m.classList.toggle('hidden');
+          if (!m.classList.contains('hidden') && ui.selectedEmailId) renderLabelMenu('read-label-menu', [ui.selectedEmailId]);
+        });
+
+        // Reply
+        document.getElementById('btn-reply').addEventListener('click', () => openReplyBox('reply'));
+        document.getElementById('btn-reply-all').addEventListener('click', () => openReplyBox('replyAll'));
+        document.getElementById('btn-forward').addEventListener('click', () => openReplyBox('forward'));
+        document.getElementById('btn-cancel-reply').addEventListener('click', hideReplyBox);
+        document.getElementById('btn-discard-reply').addEventListener('click', hideReplyBox);
+        document.querySelectorAll('[data-reply-cmd]').forEach(btn => {
+          btn.addEventListener('click', () => { document.getElementById('reply-editor').focus(); document.execCommand(btn.dataset.replyCmd, false, null); });
+        });
+        document.getElementById('btn-send-reply').addEventListener('click', () => {
+          const em = getEmailById(ui.selectedEmailId); if (!em || !session) return;
+          const html = document.getElementById('reply-editor').innerHTML.trim();
+          if (!stripHtml(html)) { showToast('Write a message first'); return; }
+          const newMsg = {
+            id: 'm-' + Date.now(), fromName: session.name, fromEmail: session.email,
+            to: ui.replyMode === 'forward' ? (document.getElementById('reply-forward-to').value.trim() || 'recipient@example.com') : em.senderEmail,
+            time: 'Just now', body: html
+          };
+          em.messages.push(newMsg); em.time = 'Just now'; ui.expandedMsgIds.add(newMsg.id);
+          deliverToRecipients(newMsg.to, '', em, ui.replyMode !== 'forward');
+          hideReplyBox(); saveState(); renderAll();
+          showToast(ui.replyMode === 'forward' ? `Forwarded to ${newMsg.to}` : `Reply sent to ${newMsg.to}`);
+        });
+
+        // Compose
+        document.getElementById('btn-compose').addEventListener('click', openCompose);
+        document.getElementById('btn-toggle-ccbcc').addEventListener('click', () => {
+          document.getElementById('compose-cc-row').classList.toggle('hidden');
+          document.getElementById('compose-bcc-row').classList.toggle('hidden');
+        });
+        document.getElementById('btn-compose-min').addEventListener('click', e => {
+          e.stopPropagation(); ui.composeMinimized = !ui.composeMinimized;
+          document.getElementById('compose-body').classList.toggle('hidden', ui.composeMinimized);
+        });
+        document.getElementById('compose-header').addEventListener('click', () => {
+          if (ui.composeMinimized) { ui.composeMinimized = false; document.getElementById('compose-body').classList.remove('hidden'); }
+        });
+        document.getElementById('btn-compose-expand').addEventListener('click', e => {
+          e.stopPropagation(); const m = document.getElementById('compose-modal'); ui.composeExpanded = !ui.composeExpanded;
+          m.classList.toggle('sm:inset-6', ui.composeExpanded); m.classList.toggle('sm:w-auto', ui.composeExpanded);
+          m.classList.toggle('sm:max-w-none', ui.composeExpanded); m.classList.toggle('sm:rounded-3xl', ui.composeExpanded);
+        });
+        document.getElementById('btn-compose-close').addEventListener('click', e => { e.stopPropagation(); closeCompose(true); });
+        document.getElementById('btn-compose-draft').addEventListener('click', () => { if (saveComposeAsDraft()) closeCompose(false); });
+        document.getElementById('btn-compose-discard').addEventListener('click', () => {
+          if (ui.composeDraftId) { state.emails = state.emails.filter(e => e.id !== ui.composeDraftId); saveState(); renderAll(); }
+          closeCompose(false); showToast('Draft discarded');
+        });
+        document.querySelectorAll('[data-compose-cmd]').forEach(btn => {
+          btn.addEventListener('click', () => { document.getElementById('compose-editor').focus(); document.execCommand(btn.dataset.composeCmd, false, null); });
+        });
+        document.getElementById('compose-file-input').addEventListener('change', e => {
+          Array.from(e.target.files).forEach(f => {
+            const kb = Math.max(1, Math.round(f.size / 1024));
+            ui.composeAttachments.push({ name: f.name, size: kb > 1024 ? `${(kb/1024).toFixed(1)} MB` : `${kb} KB`, type: f.name.endsWith('.pdf') ? 'pdf' : 'sheet' });
+          });
+          e.target.value = ''; renderComposeAttachments();
+        });
+        document.getElementById('btn-compose-external').addEventListener('click', () => {
+          const to = document.getElementById('compose-to').value.trim();
+          const cc = document.getElementById('compose-cc').value.trim();
+          const bcc = document.getElementById('compose-bcc').value.trim();
+          const subject = document.getElementById('compose-subject').value.trim();
+          const bodyText = stripHtml(document.getElementById('compose-editor').innerHTML);
+          if (!to) {
+            showToast('Add a recipient email first');
+            document.getElementById('compose-to').focus();
+            return;
+          }
+          const params = [];
+          if (cc) params.push('cc=' + encodeURIComponent(cc));
+          if (bcc) params.push('bcc=' + encodeURIComponent(bcc));
+          if (subject) params.push('subject=' + encodeURIComponent(subject));
+          if (bodyText) params.push('body=' + encodeURIComponent(bodyText));
+          const mailtoUrl = 'mailto:' + encodeURIComponent(to) + (params.length ? '?' + params.join('&') : '');
+          window.open(mailtoUrl, '_blank');
+          showToast('Opening your email app to send to ' + to);
+        });
+
+        document.getElementById('btn-compose-send').addEventListener('click', () => {
+          const to = document.getElementById('compose-to').value.trim();
+          if (!to) { showToast('Add at least one recipient'); document.getElementById('compose-to').focus(); return; }
+          const newEmail = {
+            id: 'em-' + Date.now(), folder: 'sent', category: 'primary',
+            senderName: session.name, senderEmail: session.email, to,
+            cc: document.getElementById('compose-cc').value.trim(),
+            subject: document.getElementById('compose-subject').value.trim() || '(No subject)',
+            time: 'Just now', unread: false, starred: false, flagged: false, labels: [], snoozedUntil: null,
+            attachments: [...ui.composeAttachments],
+            messages: [{ id: 'm-' + Date.now(), fromName: session.name, fromEmail: session.email, to, time: 'Just now', body: document.getElementById('compose-editor').innerHTML.trim() || '<p></p>' }]
+          };
+          const draftId = ui.composeDraftId;
+          closeCompose(false);
+          let undone = false;
+          if (ui.pendingUndoTimer) clearTimeout(ui.pendingUndoTimer);
+          showToast('Sending message...', 'Undo', () => {
+            undone = true; clearTimeout(ui.pendingUndoTimer);
+            openComposeWithDraft(newEmail); ui.composeDraftId = draftId; showToast('Send undone');
+          }, 4200);
+          ui.pendingUndoTimer = setTimeout(() => {
+            if (undone) return;
+            if (draftId) state.emails = state.emails.filter(e => e.id !== draftId);
+            state.emails.unshift(newEmail);
+            const count = deliverToRecipients(newEmail.to, newEmail.cc, newEmail, false);
+            saveState(); renderAll();
+            const dMode = state.settings.deliveryMode || 'local';
+            const dUrl = (state.settings.deliveryUrl || '').trim();
+            if (dMode !== 'local' && dUrl.startsWith('https://')) {
+              fetch(dUrl + '/api/send', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  provider: dMode,
+                  to: newEmail.to,
+                  cc: newEmail.cc,
+                  subject: newEmail.subject,
+                  html: newEmail.messages[0].body,
+                  text: stripHtml(newEmail.messages[0].body),
+                  replyTo: session ? session.email : undefined
+                })
+              }).then(async r => {
+                const data = await r.json().catch(() => ({}));
+                if (r.ok && data.ok) showToast(`Delivered via ${data.provider.toUpperCase()} to ${newEmail.to}`);
+                else showToast('Backend error: ' + (data.error || 'failed to send'));
+              }).catch(() => showToast('Could not reach backend server — saved locally'));
+            } else {
+              showToast(count > 1 ? `Sent & delivered to ${count} recipients` : `Sent to ${newEmail.to}`);
+            }
+          }, 4200);
+        });
+
+        // New label modal
+        const cp = document.getElementById('new-label-colors');
+        cp.innerHTML = Object.keys(LABEL_COLORS).map(c => `<button data-lcolor="${c}" class="lcolor-btn w-6 h-6 rounded-full ${LABEL_COLORS[c].dot} ${c === ui.selectedNewLabelColor ? 'ring-2 ring-offset-2 ring-slate-400' : ''}"></button>`).join('');
+        cp.querySelectorAll('.lcolor-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.selectedNewLabelColor = btn.dataset.lcolor;
+            cp.querySelectorAll('.lcolor-btn').forEach(b => b.classList.remove('ring-2', 'ring-offset-2', 'ring-slate-400'));
+            btn.classList.add('ring-2', 'ring-offset-2', 'ring-slate-400');
+          });
+        });
+        document.getElementById('btn-new-label').addEventListener('click', () => {
+          document.getElementById('new-label-name').value = '';
+          document.getElementById('label-modal').classList.remove('hidden');
+          document.getElementById('new-label-name').focus();
+        });
+        document.getElementById('btn-cancel-label').addEventListener('click', () => document.getElementById('label-modal').classList.add('hidden'));
+        document.getElementById('btn-save-label').addEventListener('click', () => {
+          const name = document.getElementById('new-label-name').value.trim();
+          if (!name) return;
+          state.labels.push({ id: name.toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-' + Math.floor(Math.random() * 99), name, color: ui.selectedNewLabelColor });
+          document.getElementById('label-modal').classList.add('hidden');
+          saveState(); renderAll(); showToast(`Label "${name}" created`);
+        });
+
+        // Utility Rail
+        document.querySelectorAll('.utility-rail-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            ui.utilityOpen = ui.utilityOpen === btn.dataset.utility ? null : btn.dataset.utility;
+            renderUtilityDrawer(); refreshIcons();
+          });
+        });
+        document.getElementById('btn-close-utility').addEventListener('click', () => { ui.utilityOpen = null; renderUtilityDrawer(); });
+
+        // Draggable split-pane resizer
+        const resizer = document.getElementById('pane-resizer');
+        let dragging = false;
+        resizer.addEventListener('pointerdown', (e) => {
+          if (!isDesktopSplit()) return;
+          dragging = true;
+          resizer.classList.add('dragging');
+          resizer.setPointerCapture(e.pointerId);
+        });
+        resizer.addEventListener('pointermove', (e) => {
+          if (!dragging || !state) return;
+          const railW = 72;
+          const next = Math.max(320, Math.min(window.innerWidth - 360, e.clientX - railW));
+          state.settings.listWidth = next;
+          document.getElementById('list-pane').style.width = `${next}px`;
+        });
+        resizer.addEventListener('pointerup', () => {
+          if (!dragging) return;
+          dragging = false;
+          resizer.classList.remove('dragging');
+          saveState();
+        });
+
+        // Outside clicks
+        document.addEventListener('click', () => {
+          document.getElementById('search-filter-menu').classList.add('hidden');
+          document.getElementById('ai-summary-popover').classList.add('hidden');
+          document.getElementById('account-menu').classList.add('hidden');
+          document.getElementById('read-snooze-menu').classList.add('hidden');
+          document.getElementById('read-label-menu').classList.add('hidden');
+          document.getElementById('bulk-label-menu').classList.add('hidden');
+        });
+
+        window.addEventListener('resize', () => { if (state) { updatePaneVisibility(); refreshIcons(); } });
+
+        // Keyboard shortcuts
+        document.addEventListener('keydown', e => {
+          if (!session || !state) return;
+          const tag = (e.target.tagName || '').toLowerCase();
+          const editing = tag === 'input' || tag === 'textarea' || e.target.isContentEditable;
+          if (e.key === 'Escape') {
+            document.getElementById('shortcuts-modal').classList.add('hidden');
+            document.getElementById('label-modal').classList.add('hidden');
+            closeDrawer();
+            return;
+          }
+          if (editing) return;
+          if (e.key === 'c') { e.preventDefault(); openCompose(); }
+          else if (e.key === '/') { e.preventDefault(); searchIn.focus(); }
+          else if (e.key === '?') { document.getElementById('shortcuts-modal').classList.remove('hidden'); refreshIcons(); }
+          else if (e.key === 'j' || e.key === 'k') {
+            const list = getFilteredEmails(); if (!list.length) return;
+            const idx = list.findIndex(x => x.id === ui.selectedEmailId);
+            const next = e.key === 'j' ? Math.min(list.length - 1, idx + 1) : Math.max(0, idx <= 0 ? 0 : idx - 1);
+            openEmail(list[next].id);
+          } else if (e.key === 'e' && ui.selectedEmailId) moveEmails([ui.selectedEmailId], 'archive', 'archived');
+          else if (e.key === '#' && ui.selectedEmailId) deleteEmails([ui.selectedEmailId]);
+          else if (e.key === 's' && ui.selectedEmailId) { const em = getEmailById(ui.selectedEmailId); if (em) { em.starred = !em.starred; saveState(); renderAll(); } }
+          else if (e.key === 'u' && ui.selectedEmailId) { const em = getEmailById(ui.selectedEmailId); if (em) { em.unread = true; saveState(); renderAll(); showToast('Marked unread'); } }
+          else if (e.key === 'r' && ui.selectedEmailId) { e.preventDefault(); openReplyBox('reply'); }
+        });
+      }
+
+      bindEvents();
+      // Always show sign-in first when no active session exists
+      if (session && state) enterApp(session, true);
+      else showAuthScreen();
+    })();
+  </script>
+</body>
+</html>
